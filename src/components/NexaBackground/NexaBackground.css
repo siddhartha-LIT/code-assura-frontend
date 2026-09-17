@@ -1,0 +1,332 @@
+/* =========================================================
+   NEXA BACKGROUND
+========================================================= */
+
+.nexa-background {
+  position: fixed;
+
+  inset: 0;
+
+  width: 100%;
+  height: 100vh;
+
+  overflow: hidden;
+
+  background: #ffffff;
+
+  z-index: 0;
+}
+
+
+/* =========================================================
+   NEXA LOGO
+========================================================= */
+
+.nexa-logo {
+  position: absolute;
+
+  top: 28px;
+  left: 22px;
+
+  width: 110px;
+  height: auto;
+
+  object-fit: contain;
+
+  z-index: 20;
+}
+
+
+/* =========================================================
+   LANGUAGE SELECTOR
+========================================================= */
+
+/* =========================================================
+   LANGUAGE SELECTOR
+========================================================= */
+
+.language-selector {
+  position: absolute;
+
+  top: 28px;
+  right: 52px;
+
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 0 13px;
+
+  box-sizing: border-box;
+
+  border: 1px solid #d2d2d2;
+
+  border-radius: 22px;
+
+  background: #f8f8f8;
+
+  color: #333333;
+
+  font-size: 14px;
+
+  line-height: 1;
+
+  cursor: pointer;
+
+  z-index: 20;
+}
+
+
+/* Globe */
+
+.language-icon {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  width: 18px;
+  height: 18px;
+
+  color: #555555;
+
+  font-size: 17px;
+
+  line-height: 1;
+}
+
+
+/* English */
+
+.language-text {
+  color: #333333;
+
+  font-size: 14px;
+
+  font-weight: 400;
+
+  white-space: nowrap;
+}
+
+
+/* Down arrow */
+
+.language-arrow {
+  width: 16px;
+  height: 16px;
+
+  color: #555555;
+
+  stroke-width: 1.8;
+
+  margin-left: 2px;
+}
+
+
+/* =========================================================
+   LARGE INFINITY / NEXA VECTOR
+========================================================= */
+
+.nexa-vector {
+  position: absolute;
+
+  width: 960px;
+  height: auto;
+
+  left: 50%;
+  top: 50%;
+
+  transform: translate(-50%, -50%);
+
+  /*
+    Increased so the infinity is clearly visible.
+  */
+  opacity: 0.75;
+
+  pointer-events: none;
+
+  z-index: 1;
+}
+
+
+/* =========================================================
+   TOP RIGHT FLOW DIAGRAM
+========================================================= */
+
+.flow-diagram {
+  position: absolute;
+
+  width: 514px;
+  height: auto;
+
+  top: 25px;
+  right: 20px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   LEFT BLUE LINES
+========================================================= */
+
+.blue-lines {
+  position: absolute;
+
+  width: 121px;
+  height: auto;
+
+  left: 22px;
+  top: 320px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   BOTTOM LEFT SERVER
+========================================================= */
+
+.server-image {
+  position: absolute;
+
+  width: 114px;
+  height: auto;
+
+  left: 45px;
+  bottom: -1px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   RIGHT PURPLE CHART
+========================================================= */
+
+.purple-chart {
+  position: absolute;
+
+  width: 62px;
+  height: auto;
+
+  right: 72px;
+  top: 270px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   LARGE GEAR
+   Settings 2.png
+========================================================= */
+
+.settings-large {
+  position: absolute;
+
+  width: 78px;
+  height: auto;
+
+  right: 139px;
+  bottom: 105px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   SMALL GEARS
+   Settings 1.png
+========================================================= */
+
+.settings-small {
+  position: absolute;
+
+  width: 92px;
+  height: auto;
+
+  right: 72px;
+  bottom: 103px;
+
+  pointer-events: none;
+
+  z-index: 3;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1100px) {
+
+  .nexa-vector {
+    width: 850px;
+  }
+
+  .flow-diagram {
+    width: 430px;
+  }
+
+  .settings-large {
+    right: 110px;
+  }
+
+  .settings-small {
+    right: 45px;
+  }
+
+  .purple-chart {
+    right: 40px;
+  }
+}
+
+
+@media (max-width: 800px) {
+
+  .nexa-vector {
+    width: 720px;
+  }
+
+  .flow-diagram {
+    width: 350px;
+
+    opacity: 0.7;
+  }
+
+  .blue-lines {
+    left: 15px;
+  }
+
+  .server-image {
+    left: 20px;
+  }
+
+  .settings-large {
+    right: 75px;
+    bottom: 70px;
+  }
+
+  .settings-small {
+    right: 20px;
+    bottom: 65px;
+  }
+
+  .purple-chart {
+    right: 25px;
+  }
+}

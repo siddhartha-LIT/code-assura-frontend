@@ -1,0 +1,609 @@
+/* =========================================================
+   PAGE
+========================================================= */
+
+.devops-page {
+  width: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+
+  font-family: Inter, Arial, sans-serif;
+  color: #172033;
+
+  /* ONE CONTINUOUS BACKGROUND FOR THE ENTIRE APP */
+  background:
+  radial-gradient(
+    circle at 72% 48%,
+    rgba(215, 239, 252, 0.85) 0%,
+    rgba(231, 245, 250, 0.68) 28%,
+    rgba(244, 249, 251, 0.35) 52%,
+    rgba(255, 255, 255, 0) 75%
+  ),
+  radial-gradient(
+    circle at 8% 105%,
+    rgba(255, 230, 230, 0.42) 0%,
+    rgba(255, 242, 242, 0.20) 28%,
+    rgba(255, 250, 250, 0.06) 45%,
+    rgba(255, 255, 255, 0) 60%
+  ),
+  #f9fbfc;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.devops-header {
+  position: relative;
+  z-index: 20;
+
+  width: 100%;
+  height: 68px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 20px 0 22px;
+  box-sizing: border-box;
+
+  /* IMPORTANT:
+     No separate white background */
+  background: transparent;
+
+  /* Very subtle separation only */
+  border-bottom: 1px solid rgba(207, 220, 230, 0.45);
+}
+
+
+/* =========================================================
+   HEADER LEFT
+========================================================= */
+
+.header-left {
+  height: 100%;
+
+  display: flex;
+  align-items: center;
+}
+
+.devops-logo {
+  width: 31px;
+  height: 31px;
+
+  object-fit: contain;
+  display: block;
+}
+
+
+/* Vertical divider beside logo */
+
+.header-divider {
+  width: 1px;
+  height: 20px;
+
+  margin-left: 19px;
+  margin-right: 16px;
+
+  background: rgba(116, 137, 158, 0.45);
+}
+
+
+/* =========================================================
+   WORKSPACE SELECTOR
+========================================================= */
+
+.workspace-selector {
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+
+  padding: 0 11px 0 14px;
+
+  border: 1px solid #dce3eb;
+  border-radius: 22px;
+
+  background: rgba(255, 255, 255, 0.82);
+
+  color: #172033;
+
+  cursor: pointer;
+  font-family: inherit;
+
+  box-sizing: border-box;
+
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.workspace-user-icon {
+  margin-right: 10px;
+}
+
+.workspace-email {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.owner-badge {
+  margin-left: 10px;
+
+  padding: 3px 8px;
+
+  border-radius: 4px;
+
+  background: #367ff1;
+  color: #ffffff;
+
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.workspace-chevron {
+  margin-left: 10px;
+}
+
+
+/* =========================================================
+   HEADER ACTIONS
+========================================================= */
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.header-icon-button {
+  position: relative;
+
+  width: 34px;
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: #172033;
+
+  cursor: pointer;
+}
+
+.notification-dot {
+  position: absolute;
+
+  top: 1px;
+  right: 0;
+
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: #ef4444;
+
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+
+
+/* =========================================================
+   BODY
+========================================================= */
+
+.devops-body {
+  display: flex;
+
+  width: 100%;
+  height: calc(100vh - 68px);
+}
+
+
+/* =========================================================
+   SIDEBAR
+========================================================= */
+
+.devops-sidebar {
+  flex: 0 0 280px;
+
+  width: 280px;
+  height: 100%;
+
+  box-sizing: border-box;
+
+  /* IMPORTANT:
+     Sidebar is completely transparent.
+     The page gradient shows through it. */
+  background: transparent;
+
+  border-right: 1px solid rgba(207, 220, 230, 0.55);
+}
+
+.sidebar-navigation {
+  padding: 17px 20px;
+}
+
+
+/* =========================================================
+   SIDEBAR ITEMS
+========================================================= */
+
+.sidebar-item {
+  position: relative;
+
+  width: 100%;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+
+  padding: 0 14px;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+
+  color: #344d6b;
+
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+
+  text-align: left;
+
+  cursor: pointer;
+
+  box-sizing: border-box;
+}
+
+.sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sidebar-item svg {
+  flex-shrink: 0;
+}
+
+.sidebar-divider {
+  width: 100%;
+  height: 1px;
+
+  margin: 8px 0 9px;
+
+  background: rgba(178, 198, 216, 0.65);
+}
+
+
+/* =========================================================
+   ALERT COUNT
+========================================================= */
+
+.alerts-item {
+  padding-right: 8px;
+}
+
+.alert-count {
+  margin-left: auto;
+
+  min-width: 26px;
+  height: 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 7px;
+
+  border-radius: 10px;
+
+  background: #2864e8;
+  color: #ffffff;
+
+  font-size: 10px;
+  font-weight: 600;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.devops-main {
+  position: relative;
+
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+
+  overflow: hidden;
+
+  /* IMPORTANT:
+     Also transparent so gradient continues */
+  background: transparent;
+}
+
+
+/* =========================================================
+   ACCOUNT BAR
+========================================================= */
+
+.account-bar {
+  width: 100%;
+  height: 46px;
+
+  display: flex;
+  align-items: center;
+
+  padding: 0 20px;
+
+  box-sizing: border-box;
+
+  /* Almost transparent */
+  background: rgba(255, 255, 255, 0.12);
+
+  border-bottom: 1px solid rgba(207, 220, 230, 0.28);
+
+  color: #3e526d;
+
+  font-size: 12px;
+  font-weight: 400;
+}
+
+
+/* =========================================================
+   EMPTY PROJECT STATE
+========================================================= */
+
+.empty-project-state {
+  position: absolute;
+
+  top: 46px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  padding-bottom: 34px;
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   ILLUSTRATION
+========================================================= */
+
+.create-project-illustration {
+  width: 320px;
+  height: 320px;
+
+  object-fit: contain;
+
+  display: block;
+
+  margin-bottom: -15px;
+}
+
+
+/* =========================================================
+   EMPTY STATE TEXT
+========================================================= */
+
+.empty-project-state h1 {
+  margin: 0;
+
+  color: #111827;
+
+  font-size: 25px;
+  line-height: 32px;
+
+  font-weight: 700;
+
+  letter-spacing: -0.45px;
+}
+
+.empty-project-state p {
+  margin: 8px 0 25px;
+
+  color: #627692;
+
+  font-size: 15px;
+  line-height: 21px;
+
+  font-weight: 400;
+}
+
+
+/* =========================================================
+   CREATE PROJECT BUTTON
+========================================================= */
+
+.create-project-button {
+  height: 37px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  padding: 0 23px;
+
+  border: none;
+  border-radius: 7px;
+
+  background: #2864e8;
+  color: #ffffff;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.12);
+
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.create-project-button:hover {
+  background: #1f57d2;
+}
+
+.create-project-button:active {
+  transform: translateY(1px);
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 900px) {
+  .devops-sidebar {
+    flex-basis: 220px;
+    width: 220px;
+  }
+
+  .workspace-email {
+    max-width: 160px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+
+@media (max-width: 700px) {
+  .devops-sidebar {
+    flex-basis: 72px;
+    width: 72px;
+  }
+
+  .sidebar-navigation {
+    padding: 17px 10px;
+  }
+
+  .sidebar-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sidebar-item span:not(.alert-count) {
+    display: none;
+  }
+
+  .alert-count {
+    position: absolute;
+
+    top: 1px;
+    right: 2px;
+
+    min-width: 20px;
+    height: 16px;
+
+    padding: 0 4px;
+
+    font-size: 9px;
+  }
+
+  .sidebar-divider {
+    margin-left: 2px;
+    margin-right: 2px;
+  }
+
+  .workspace-selector {
+    max-width: 220px;
+  }
+
+  .workspace-email {
+    display: none;
+  }
+
+  .owner-badge {
+    margin-left: 3px;
+  }
+
+  .create-project-illustration {
+    width: 270px;
+    height: 270px;
+  }
+
+  .empty-project-state h1 {
+    font-size: 22px;
+  }
+
+  .empty-project-state p {
+    padding: 0 20px;
+    font-size: 14px;
+  }
+}
+/* =========================================================
+   DEVOPS PAGE CONTENT
+========================================================= */
+
+.devops-page-content {
+  position: relative;
+
+  width: 100%;
+  height: calc(100% - 46px);
+
+  box-sizing: border-box;
+
+  overflow: hidden;
+
+  background: transparent;
+}
+
+
+/* =========================================================
+   SIDEBAR ACTIVE STATE
+========================================================= */
+
+.sidebar-item-active {
+  background: rgba(214, 224, 236, 0.72);
+  color: #172033;
+}
+
+.sidebar-item-active:hover {
+  background: rgba(214, 224, 236, 0.82);
+}
+
+
+/* =========================================================
+   ACCOUNT BREADCRUMB
+========================================================= */
+
+.account-breadcrumb-separator {
+  margin-left: 9px;
+  margin-right: 9px;
+
+  color: #8292a7;
+}
+
+.account-bar strong {
+  color: #172033;
+
+  font-size: 12px;
+  font-weight: 600;
+}

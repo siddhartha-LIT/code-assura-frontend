@@ -1,0 +1,161 @@
+/* =========================================================
+   CHECK EMAIL MODAL
+========================================================= */
+
+.check-email-modal {
+  position: relative;
+
+  width: 352px;
+
+  min-height: 325px;
+
+  padding: 32px 24px;
+
+  box-sizing: border-box;
+
+  background: rgba(255, 255, 255, 0.20);
+
+  border: 1px solid rgba(180, 195, 215, 0.55);
+
+  border-radius: 15px;
+
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+
+  box-shadow:
+    0 5px 20px rgba(50, 70, 100, 0.06);
+
+  text-align: center;
+
+  z-index: 10;
+}
+
+
+/* =========================================================
+   EMAIL ICON
+========================================================= */
+
+.check-email-icon {
+  width: 54px;
+  height: 54px;
+
+  margin: 0 auto 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.check-email-icon img {
+  width: 54px;
+  height: 54px;
+
+  object-fit: contain;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.check-email-modal h1 {
+  margin: 0 0 10px;
+
+  font-size: 20px;
+
+  line-height: 1.3;
+
+  font-weight: 600;
+
+  color: #111827;
+}
+
+
+/* =========================================================
+   DESCRIPTION
+========================================================= */
+
+.check-email-description {
+  margin: 0;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  color: #596984;
+}
+
+
+/* =========================================================
+   EMAIL ADDRESS
+========================================================= */
+
+.check-email-address {
+  margin-top: 4px;
+
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  font-weight: 600;
+
+  color: #25334a;
+}
+
+
+/* =========================================================
+   RESEND
+========================================================= */
+
+.resend-text {
+  margin: 20px 0 0;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  color: #7a879b;
+}
+
+.resend-text button {
+  padding: 0;
+
+  border: none;
+
+  background: transparent;
+
+  color: #1970ed;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.resend-text button:hover {
+  text-decoration: underline;
+}
+
+
+/* =========================================================
+   BACK TO SIGN IN
+========================================================= */
+
+.check-email-back {
+  margin-top: 20px;
+
+  padding: 0;
+
+  border: none;
+
+  background: transparent;
+
+  color: #1970ed;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.check-email-back:hover {
+  text-decoration: underline;
+}

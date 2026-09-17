@@ -1,0 +1,199 @@
+/* =========================================================
+   NEW PROJECT PAGE
+========================================================= */
+
+.new-project-page {
+  width: 100%;
+  min-height: 100%;
+
+  display: flex;
+  justify-content: center;
+
+  padding-top: 24px;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   NEW PROJECT CARD
+========================================================= */
+
+.new-project-card {
+  width: min(650px, calc(100% - 48px));
+
+  height: 372px;
+
+  padding: 24px;
+
+  box-sizing: border-box;
+
+  border-radius: 13px;
+
+  background: rgba(255, 255, 255, 0.88);
+
+  box-shadow:
+    0 8px 24px rgba(44, 66, 88, 0.07);
+
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.new-project-card h1 {
+  margin: 0 0 18px;
+
+  color: #172033;
+
+  font-size: 20px;
+  line-height: 26px;
+
+  font-weight: 700;
+}
+
+
+/* =========================================================
+   FIELD
+========================================================= */
+
+.new-project-field {
+  width: 100%;
+  margin-bottom: 18px;
+}
+
+.new-project-field label {
+  display: block;
+
+  margin-bottom: 8px;
+
+  color: #1f1f1f;
+
+  font-size: 13px;
+  line-height: 18px;
+
+  font-weight: 500;
+}
+
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+.new-project-field input,
+.new-project-field textarea {
+  width: 100%;
+
+  box-sizing: border-box;
+
+  border: 1px solid #c9ced7;
+  border-radius: 8px;
+
+  background: rgba(255, 255, 255, 0.88);
+
+  color: #172033;
+
+  font-family: inherit;
+
+  font-size: 14px;
+
+  outline: none;
+
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.new-project-field input {
+  height: 40px;
+
+  padding: 0 14px;
+}
+
+.new-project-field textarea {
+  height: 123px;
+
+  padding: 13px 14px;
+
+  resize: none;
+}
+
+.new-project-field input::placeholder,
+.new-project-field textarea::placeholder {
+  color: #a7b7ce;
+}
+
+.new-project-field input:focus,
+.new-project-field textarea:focus {
+  border-color: #367ff1;
+
+  box-shadow:
+    0 0 0 2px rgba(54, 127, 241, 0.08);
+}
+
+
+/* =========================================================
+   CREATE BUTTON
+========================================================= */
+
+.new-project-create-button {
+  height: 37px;
+
+  min-width: 106px;
+
+  padding: 0 24px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 7px;
+
+  background: #2864e8;
+  color: #ffffff;
+
+  font-family: inherit;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.new-project-create-button:hover:not(:disabled) {
+  background: #1f57d2;
+}
+
+.new-project-create-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.new-project-create-button:disabled {
+  background: #a9bde9;
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 700px) {
+  .new-project-page {
+    padding-top: 18px;
+  }
+
+  .new-project-card {
+    width: calc(100% - 30px);
+
+    padding: 20px;
+  }
+}

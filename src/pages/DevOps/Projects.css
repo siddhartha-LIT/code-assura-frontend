@@ -1,0 +1,684 @@
+/* =========================================================
+   PROJECTS PAGE
+========================================================= */
+
+.projects-page {
+  width: 100%;
+  height: 100%;
+
+  box-sizing: border-box;
+}
+
+.projects-content {
+  width: 100%;
+  height: 100%;
+
+  padding: 10px 20px 8px;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   THREE PROJECT COLUMNS
+========================================================= */
+
+.project-columns {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  gap: 22px;
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   COLUMN
+========================================================= */
+
+.project-column {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  /*
+    No outer border.
+    The column should blend seamlessly
+    with the page gradient.
+  */
+  border: none;
+  border-radius: 0;
+
+  background: transparent;
+
+  box-sizing: border-box;
+
+  overflow: hidden;
+
+  cursor: grab;
+}
+
+.project-column:active {
+  cursor: grabbing;
+}
+
+
+/* =========================================================
+   COLUMN HEADER
+========================================================= */
+
+.project-column-header {
+  flex: 0 0 44px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 12px;
+
+  box-sizing: border-box;
+
+  /*
+    No separator underneath the column header.
+  */
+  border: none;
+}
+
+.project-column.failed .project-column-header {
+  background: #fff0f2;
+  border-radius: 10px;
+}
+
+.project-column.success .project-column-header {
+  background: #ebfaf4;
+  border-radius: 10px;
+}
+
+.project-column.configure .project-column-header {
+  background: #fff7ec;
+  border-radius: 10px;
+}
+
+
+/* =========================================================
+   COLUMN TITLE
+========================================================= */
+
+.column-title-wrapper {
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  color: #172033;
+
+  font-size: 13px;
+  line-height: 17px;
+
+  font-weight: 600;
+}
+
+
+/*
+  Kept for any SVG that may still be used
+  inside the column title.
+*/
+.column-title-wrapper > svg {
+  width: 10px;
+  height: 10px;
+}
+
+.project-column.failed
+  .column-title-wrapper
+  > svg {
+  color: #e11d48;
+}
+
+.project-column.success
+  .column-title-wrapper
+  > svg {
+  color: #008c63;
+}
+
+.project-column.configure
+  .column-title-wrapper
+  > svg {
+  color: #c45c00;
+}
+
+
+/* =========================================================
+   COLUMN STATUS DOT
+========================================================= */
+
+.column-status-dot {
+  width: 7px;
+  height: 7px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+}
+
+.column-status-dot.failed {
+  background: #e51d4f;
+}
+
+.column-status-dot.success {
+  background: #008c63;
+}
+
+.column-status-dot.configure {
+  background: #d05c00;
+}
+
+
+/* =========================================================
+   COLUMN COUNT
+========================================================= */
+
+.column-count {
+  min-width: 18px;
+  height: 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 5px;
+
+  box-sizing: border-box;
+
+  border-radius: 10px;
+
+  background: rgba(255, 255, 255, 0.9);
+
+  color: #e04b5d;
+
+  font-size: 9px;
+  line-height: 12px;
+
+  font-weight: 600;
+}
+
+.project-column.success .column-count {
+  color: #00a06f;
+}
+
+.project-column.configure .column-count {
+  color: #d05c00;
+}
+
+
+/* =========================================================
+   DRAG ICON
+========================================================= */
+
+.column-drag-icon {
+  width: 15px;
+  height: 15px;
+
+  color: #8fa3b8;
+}
+
+
+/* =========================================================
+   COLUMN SCROLL AREA
+========================================================= */
+
+.project-column-scroll {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding: 8px;
+
+  box-sizing: border-box;
+}
+
+.project-column-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.project-column-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.project-column-scroll::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: #c9d3de;
+}
+
+
+/* =========================================================
+   PROJECT CARD
+========================================================= */
+
+.project-card {
+  width: 100%;
+
+  margin-bottom: 9px;
+
+  padding: 10px;
+
+  box-sizing: border-box;
+
+  /*
+    Project cards DO keep their borders.
+  */
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 2px 6px rgba(35, 55, 75, 0.035);
+}
+
+
+/* =========================================================
+   CARD TOP
+========================================================= */
+
+.project-card-top {
+  width: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 8px;
+}
+
+.project-created {
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  color: #526782;
+
+  font-size: 9px;
+  line-height: 13px;
+
+  font-weight: 400;
+}
+
+.project-created svg {
+  width: 12px;
+  height: 12px;
+
+  flex-shrink: 0;
+
+  color: #8da0b5;
+}
+
+.project-more-button {
+  width: 20px;
+  height: 20px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+
+  background: transparent;
+
+  color: #8ca0b5;
+
+  cursor: pointer;
+}
+
+
+/* =========================================================
+   PROJECT TITLE
+========================================================= */
+
+.project-card h3 {
+  margin: 0 0 5px;
+
+  color: #172033;
+
+  font-size: 15px;
+  line-height: 19px;
+
+  font-weight: 700;
+
+  letter-spacing: -0.15px;
+}
+
+
+/* =========================================================
+   PROJECT DESCRIPTION
+========================================================= */
+
+.project-card > p {
+  margin: 0 0 12px;
+
+  color: #536781;
+
+  font-size: 10px;
+  line-height: 15px;
+
+  font-weight: 400;
+}
+
+
+/* =========================================================
+   PIPELINES HEADER
+========================================================= */
+
+.pipelines-header {
+  width: 100%;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 10px;
+
+  box-sizing: border-box;
+
+  border-radius: 7px 7px 0 0;
+
+  background: #edf5ff;
+
+  color: #172033;
+
+  font-size: 11px;
+  line-height: 15px;
+
+  font-weight: 600;
+}
+
+.pipelines-title {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+}
+
+.pipelines-title > svg {
+  width: 15px;
+  height: 15px;
+
+  color: #0878f9;
+}
+
+.pipeline-count {
+  min-width: 17px;
+  height: 17px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 5px;
+
+  box-sizing: border-box;
+
+  border-radius: 9px;
+
+  background: #d9eaff;
+
+  color: #4b6d98;
+
+  font-size: 9px;
+  line-height: 11px;
+
+  font-weight: 600;
+}
+
+
+/* =========================================================
+   PIPELINE ROW
+========================================================= */
+
+.pipeline-row {
+  min-height: 49px;
+
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 0 9px;
+
+  box-sizing: border-box;
+
+  border-top: 1px solid #e8edf2;
+
+  background: #ffffff;
+
+  color: #263952;
+
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.pipeline-row > div {
+  min-width: 0;
+
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+}
+
+.pipeline-row > div span {
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+}
+
+.pipeline-row > div svg {
+  width: 19px;
+  height: 19px;
+
+  flex-shrink: 0;
+}
+
+.project-column.failed
+  .pipeline-row
+  > div
+  svg {
+  color: #ff1744;
+}
+
+.project-column.success
+  .pipeline-row
+  > div
+  svg {
+  color: #00a76f;
+}
+
+.project-column.configure
+  .pipeline-row
+  > div
+  svg {
+  color: #53647a;
+}
+
+
+/* =========================================================
+   PIPELINE STATUS
+========================================================= */
+
+.status-failed,
+.status-success {
+  flex-shrink: 0;
+
+  padding: 4px 7px;
+
+  border-radius: 5px;
+
+  font-size: 8px;
+  line-height: 11px;
+
+  font-weight: 600;
+}
+
+.status-failed {
+  background: #ffe1e6;
+  color: #e51d4f;
+}
+
+.status-success {
+  background: #d8f7e8;
+  color: #008a5f;
+}
+
+
+/* =========================================================
+   PIPELINE ACTION ICON
+========================================================= */
+
+.pipeline-row > svg {
+  width: 17px;
+  height: 17px;
+
+  flex-shrink: 0;
+
+  color: #52657e;
+}
+
+
+/* =========================================================
+   CREATE PIPELINE BUTTON
+========================================================= */
+
+.create-pipeline-button {
+  width: 100%;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  margin-top: 9px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: #0878f9;
+  color: #ffffff;
+
+  font-family: inherit;
+
+  font-size: 11px;
+  line-height: 14px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: background 0.15s ease;
+}
+
+.create-pipeline-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.create-pipeline-button:hover {
+  background: #006ce5;
+}
+
+
+/* =========================================================
+   EMPTY COLUMN
+========================================================= */
+
+.empty-column {
+  min-height: 100px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #8292a7;
+
+  font-size: 10px;
+}
+
+
+/* =========================================================
+   EMPTY PIPELINE STATE
+========================================================= */
+
+.project-pipelines-empty {
+  width: 100%;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+
+  background: #ffffff;
+
+  border-top: 1px solid #e8edf2;
+
+  color: #536781;
+
+  font-size: 10px;
+  line-height: 14px;
+
+  font-weight: 400;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 1100px) {
+  .projects-content {
+    padding: 8px 12px;
+  }
+
+  .project-columns {
+    gap: 12px;
+  }
+
+  .project-card {
+    padding: 8px;
+  }
+
+  .project-card h3 {
+    font-size: 13px;
+  }
+
+  .project-card > p {
+    font-size: 9px;
+  }
+}
+
+
+@media (max-width: 700px) {
+  .project-columns {
+    overflow-x: auto;
+  }
+
+  .project-column {
+    flex: 0 0 300px;
+  }
+}

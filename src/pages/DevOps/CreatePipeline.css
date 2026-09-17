@@ -1,0 +1,158 @@
+/* =========================================================
+   CREATE PIPELINE PAGE
+========================================================= */
+
+.create-pipeline-page {
+  width: 100%;
+  height: 100%;
+
+  box-sizing: border-box;
+
+  background: transparent;
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.create-pipeline-empty-state {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  box-sizing: border-box;
+
+  padding-bottom: 30px;
+}
+
+
+/* =========================================================
+   ILLUSTRATION
+========================================================= */
+
+.create-pipeline-illustration {
+  width: 800px;
+  height: 300px;
+
+  object-fit: contain;
+
+  display: block;
+
+  margin-bottom: 22px;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.create-pipeline-empty-state h1 {
+  margin: 0;
+
+  color: #111827;
+
+  font-size: 25px;
+  line-height: 32px;
+
+  font-weight: 700;
+
+  letter-spacing: -0.45px;
+}
+
+
+/* =========================================================
+   DESCRIPTION
+========================================================= */
+
+.create-pipeline-empty-state p {
+  margin: 8px 0 25px;
+
+  color: #627692;
+
+  font-size: 15px;
+  line-height: 21px;
+
+  font-weight: 400;
+}
+
+
+/* =========================================================
+   ADD PIPELINE BUTTON
+========================================================= */
+
+.add-pipeline-button {
+  height: 37px;
+
+  display: inline-flex;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  padding: 0 23px;
+
+  border: none;
+
+  border-radius: 7px;
+
+  background: #2864e8;
+
+  color: #ffffff;
+
+  font-family: inherit;
+
+  font-size: 14px;
+  line-height: 18px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  box-shadow:
+    0 2px 5px rgba(37, 99, 235, 0.12);
+
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.add-pipeline-button:hover {
+  background: #1f57d2;
+}
+
+.add-pipeline-button:active {
+  transform: translateY(1px);
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 700px) {
+  .create-pipeline-illustration {
+    width: 300px;
+    height: 150px;
+  }
+
+  .create-pipeline-empty-state h1 {
+    font-size: 22px;
+  }
+
+  .create-pipeline-empty-state p {
+    padding: 0 20px;
+
+    font-size: 14px;
+  }
+}
