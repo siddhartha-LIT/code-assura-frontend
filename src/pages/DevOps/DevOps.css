@@ -607,3 +607,130 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* =========================================================
+   SIDEBAR COLLAPSE
+========================================================= */
+
+.devops-sidebar {
+  position: relative;
+
+  flex: 0 0 280px;
+  width: 280px;
+
+  transition:
+    width 0.25s ease,
+    flex-basis 0.25s ease;
+}
+
+.devops-sidebar-collapsed {
+  flex: 0 0 72px;
+  width: 72px;
+}
+
+
+/* ---------------------------------------------------------
+   COLLAPSED SIDEBAR ITEMS
+--------------------------------------------------------- */
+
+.devops-sidebar-collapsed .sidebar-navigation {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.devops-sidebar-collapsed .sidebar-item {
+  justify-content: center;
+
+  padding-left: 0;
+  padding-right: 0;
+
+  gap: 0;
+}
+
+.devops-sidebar-collapsed .sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+
+/* ---------------------------------------------------------
+   ALERT COUNT WHEN COLLAPSED
+--------------------------------------------------------- */
+
+.devops-sidebar-collapsed .alerts-item {
+  position: relative;
+}
+
+.devops-sidebar-collapsed .alert-count {
+  position: absolute;
+
+  top: 1px;
+  right: 2px;
+
+  min-width: 20px;
+  height: 16px;
+
+  padding: 0 4px;
+
+  font-size: 9px;
+}
+
+
+/* ---------------------------------------------------------
+   TOP HEADER MENU BUTTON
+--------------------------------------------------------- */
+
+.sidebar-menu-button {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-right: 8px;
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #172033;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.sidebar-menu-button:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.sidebar-menu-button:active {
+  background: rgba(214, 224, 236, 0.55);
+}
+
+
+/* ---------------------------------------------------------
+   RESPONSIVE
+--------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .devops-sidebar {
+    flex-basis: 220px;
+    width: 220px;
+  }
+
+  .devops-sidebar-collapsed {
+    flex-basis: 72px;
+    width: 72px;
+  }
+
+  .workspace-email {
+    max-width: 160px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -42,7 +42,7 @@ const NewProject = () => {
       JSON.stringify([...projects, newProject])
     );
 
-    navigate("/devops/projects");
+    navigate(`/devops/projects/${newProject.id}/configure`);
   };
 
   return (

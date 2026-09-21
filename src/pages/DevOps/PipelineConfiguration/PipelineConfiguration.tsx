@@ -1,6 +1,8 @@
 import {
   ArrowRight,
   CalendarDays,
+  Cloud,
+  Cpu,
   Check,
   ChevronDown,
   CircleCheck,
@@ -8,23 +10,895 @@ import {
   Database,
   Globe,
   GitBranch,
+  Layers,
   Loader2,
   Package,
   Settings,
+  Shield,
+  Target,
   Zap,
   X,
 } from "lucide-react";
 
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import "./PipelineConfiguration.css";
 
 type PipelineStep = 1 | 2 | 3;
 
+const CDConfiguration = ({
+  projectId,
+}: {
+  projectId?: string;
+}) => {
+  const navigate = useNavigate();
+
+  type CdStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  type Strategy = "Zero-Downtime" | "Blue-Green" | "Canary" | "A/B Traffic Split";
+
+  const [cdStep, setCdStep] = useState<CdStep>(1);
+  const [deploymentTarget, setDeploymentTarget] = useState("Azure Container Apps");
+  const [cloudProvider, setCloudProvider] = useState("Microsoft Azure");
+  const [deploymentMethod, setDeploymentMethod] = useState("Native / Managed");
+  const [revisionMode, setRevisionMode] = useState("Single Revision");
+  const [trafficStrategy, setTrafficStrategy] = useState("Latest Revision");
+  const [environmentFlow, setEnvironmentFlow] = useState("DEV → QA → UAT → PROD");
+
+  const [azureConnection, setAzureConnection] = useState("lit-production");
+  const [authenticationMethod, setAuthenticationMethod] = useState("Service Principal");
+  const [subscription, setSubscription] = useState("LIT-Production");
+  const [resourceGroup, setResourceGroup] = useState("rg-platform");
+  const [containerAppsEnvironment, setContainerAppsEnvironment] = useState("cae-platform");
+  const [environmentRegion, setEnvironmentRegion] = useState("East US");
+  const [containerAppBaseName, setContainerAppBaseName] = useState("backend-api");
+  const [azureValidated, setAzureValidated] = useState(true);
+
+  const [managedIdentity, setManagedIdentity] = useState("backend-containerapp-mi");
+  const [ingress, setIngress] = useState("Enabled");
+  const [targetPort, setTargetPort] = useState("8080");
+  const [minReplicas, setMinReplicas] = useState("1");
+  const [maxReplicas, setMaxReplicas] = useState("5");
+  const [runtimeTrafficStrategy, setRuntimeTrafficStrategy] = useState("Latest Revision");
+  const [livenessProbePath, setLivenessProbePath] = useState("/healthz");
+  const [readinessProbePath, setReadinessProbePath] = useState("/ready");
+  const [probeTimeout, setProbeTimeout] = useState("3");
+
+  const [registryIdentity, setRegistryIdentity] = useState("backend-containerapp-mi");
+  const [registryIngress, setRegistryIngress] = useState("Enabled");
+  const [registryTargetPort, setRegistryTargetPort] = useState("8080");
+  const [registryMinReplicas, setRegistryMinReplicas] = useState("1");
+  const [registryTrafficStrategy, setRegistryTrafficStrategy] = useState("Latest Revision");
+  const [ciPushAccess, setCiPushAccess] = useState(true);
+  const [containerPullAccess, setContainerPullAccess] = useState(true);
+  const [registryValidated, setRegistryValidated] = useState(false);
+
+  const [environmentMapping, setEnvironmentMapping] = useState({
+    dev: "backend-api-dev",
+    qa: "backend-api-qa",
+    uat: "backend-api-uat",
+    prod: "backend-api-prod",
+  });
+
+  const [promotionPolicy, setPromotionPolicy] = useState({
+    buildOnce: true,
+    promoteSameDigest: true,
+    devQaAuto: true,
+    qaUatApproval: false,
+    uatProdApproval: false,
+    rollback: true,
+  });
+
+  const [strategy, setStrategy] = useState<Strategy | "">("");
+  const [strategyRevisionMode, setStrategyRevisionMode] = useState("Single Revision");
+  const [strategyTrafficStrategy, setStrategyTrafficStrategy] = useState("Latest Revision");
+  const [activeRevision, setActiveRevision] = useState("Blue");
+  const [previewRevision, setPreviewRevision] = useState("Green");
+  const [previewLabel, setPreviewLabel] = useState("green");
+  const [cutover, setCutover] = useState("Manual Approval");
+  const [keepPreviousRevision, setKeepPreviousRevision] = useState("30 minutes");
+  const [autoRollback, setAutoRollback] = useState(true);
+  const [stableTraffic, setStableTraffic] = useState("90");
+  const [canaryTraffic, setCanaryTraffic] = useState("10");
+  const [promotionSteps, setPromotionSteps] = useState("10% → 25% → 50% → 100%");
+  const [bakeTime, setBakeTime] = useState("10");
+  const [autoPromote, setAutoPromote] = useState(true);
+  const [failureAction, setFailureAction] = useState("Rollback");
+  const [revisionA, setRevisionA] = useState("backend-api-v24");
+  const [trafficA, setTrafficA] = useState("50");
+  const [revisionB, setRevisionB] = useState("backend-api-v25");
+  const [trafficB, setTrafficB] = useState("50");
+  const [experimentDuration, setExperimentDuration] = useState("7 days");
+  const [winnerSelection, setWinnerSelection] = useState("Manual Review");
+  const [autoScalingEnabled, setAutoScalingEnabled] = useState(false);
+  const [scalingMode, setScalingMode] = useState("Automatic");
+  const [scalingMin, setScalingMin] = useState("1");
+  const [scalingDesired, setScalingDesired] = useState("3");
+  const [scalingMax, setScalingMax] = useState("10");
+  const [metricType, setMetricType] = useState("CPU Utilization");
+  const [targetThreshold, setTargetThreshold] = useState("70");
+  const [cooldownPeriod, setCooldownPeriod] = useState("60");
+
+  const cdSteps = [
+    { number: 1, title: "Deployment", subtitle: "Target", icon: Target },
+    { number: 2, title: "Cloud", subtitle: "Configuration", icon: Cloud },
+    { number: 3, title: "Runtime &", subtitle: "Networking", icon: Layers },
+    { number: 4, title: "Container", subtitle: "Registry", icon: Cpu },
+    { number: 5, title: "Environment", subtitle: "Mapping", icon: Database },
+    { number: 6, title: "Promotion", subtitle: "Policy", icon: GitBranch },
+    { number: 7, title: "Deployment", subtitle: "Strategy", icon: Cloud },
+  ] as const;
+
+  const handleCdSaveAndNext = () => {
+    if (cdStep < 7) {
+      setCdStep((previousStep) => (previousStep + 1) as CdStep);
+      return;
+    }
+
+    // CD configuration is complete.
+    // Return to the current project's Pipelines / Project Details page.
+    navigate(`/devops/projects/${projectId}`);
+  };
+
+  const handleCdBack = () => {
+    if (cdStep > 1) {
+      setCdStep((previousStep) => (previousStep - 1) as CdStep);
+      return;
+    }
+
+    navigate("/devops/projects");
+  };
+
+  const renderSelect = (
+    value: string,
+    onChange: (value: string) => void,
+    options: string[],
+    disabled = false
+  ) => (
+    <div
+      className="select-field"
+      style={{
+        position: "relative",
+        opacity: disabled ? 0.65 : 1,
+      }}
+    >
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        style={{
+          width: "100%",
+          height: "100%",
+          border: "none",
+          outline: "none",
+          background: "transparent",
+          color: "#172033",
+          font: "inherit",
+          appearance: "none",
+          cursor: disabled ? "not-allowed" : "pointer",
+          paddingRight: 28,
+        }}
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        size={17}
+        style={{
+          position: "absolute",
+          right: 12,
+          pointerEvents: "none",
+        }}
+      />
+    </div>
+  );
+
+  const renderInput = (
+    value: string,
+    onChange: (value: string) => void,
+    placeholder = ""
+  ) => (
+    <input
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      style={{
+        width: "100%",
+        height: 40,
+        boxSizing: "border-box",
+        border: "1px solid #cbd8e7",
+        borderRadius: 6,
+        padding: "0 13px",
+        background: "#ffffff",
+        color: "#172033",
+        font: "inherit",
+        outline: "none",
+      }}
+    />
+  );
+
+  const Toggle = ({
+    checked,
+    onChange,
+  }: {
+    checked: boolean;
+    onChange: (value: boolean) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      aria-pressed={checked}
+      style={{
+        width: 38,
+        height: 22,
+        padding: 2,
+        border: "none",
+        borderRadius: 12,
+        background: checked ? "#367ff1" : "#cbd7e6",
+        cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: checked ? "flex-end" : "flex-start",
+        flexShrink: 0,
+      }}
+    >
+      <span
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: "50%",
+          background: "#ffffff",
+          display: "block",
+        }}
+      />
+    </button>
+  );
+
+  const infoBox = (children: ReactNode) => (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 10,
+        padding: "11px 13px",
+        borderRadius: 6,
+        background: "#eef6ff",
+        color: "#2355a7",
+        fontSize: 12,
+        lineHeight: 1.45,
+      }}
+    >
+      <CircleCheck size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{children}</span>
+    </div>
+  );
+
+  const field = (
+    label: string,
+    control: ReactNode,
+    required = true
+  ) => (
+    <div className="component-field">
+      <label>
+        {label} {required && <span>*</span>}
+      </label>
+      {control}
+    </div>
+  );
+
+  const renderAutoScaling = (expandedByDefault = false) => (
+    <section
+      style={{
+        marginTop: 14,
+        border: "1px solid #d8e2ee",
+        borderRadius: 8,
+        background: "#ffffff",
+        padding: 15,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <strong style={{ fontSize: 14 }}>Auto Scaling</strong>
+        <Toggle
+          checked={autoScalingEnabled || expandedByDefault}
+          onChange={setAutoScalingEnabled}
+        />
+        <span style={{ fontSize: 12, fontWeight: 600 }}>
+          Enable Auto Scaling
+        </span>
+        <span style={{ fontSize: 12, color: "#8292a7" }}>
+          Automatically scale your container app based on configured metrics and thresholds.
+        </span>
+      </div>
+
+      {(autoScalingEnabled || expandedByDefault) && (
+        <>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+              gap: 12,
+              marginTop: 16,
+            }}
+          >
+            {field("Scaling Mode", renderSelect(scalingMode, setScalingMode, ["Automatic", "Manual"]), true)}
+            {field("Minimum Replicas", renderSelect(scalingMin, setScalingMin, ["1", "2", "3"]), true)}
+            {field("Desired Replicas", renderSelect(scalingDesired, setScalingDesired, ["1", "2", "3", "5"]), true)}
+            {field("Maximum Replicas", renderSelect(scalingMax, setScalingMax, ["5", "10", "20"]), true)}
+            {field("Metric Type", renderSelect(metricType, setMetricType, ["CPU Utilization", "Memory Utilization"]), true)}
+            {field("Target Threshold", renderInput(targetThreshold, setTargetThreshold), true)}
+            {field("Cooldown Period", renderInput(cooldownPeriod, setCooldownPeriod), true)}
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 12,
+              marginTop: 14,
+            }}
+          >
+            <div style={{ padding: 14, borderRadius: 8, background: "#eef6ff", border: "1px solid #d8e9ff" }}>
+              <strong style={{ color: "#2458c6", fontSize: 13 }}>Scale-out Behavior</strong>
+              <p style={{ margin: "6px 0 0", color: "#627692", fontSize: 12 }}>
+                When CPU utilization is above {targetThreshold}%, the app will scale out up to {scalingMax} replicas.
+              </p>
+            </div>
+            <div style={{ padding: 14, borderRadius: 8, background: "#eef6ff", border: "1px solid #d8e9ff" }}>
+              <strong style={{ color: "#2458c6", fontSize: 13 }}>Scale-in Behavior</strong>
+              <p style={{ margin: "6px 0 0", color: "#627692", fontSize: 12 }}>
+                When CPU utilization is below {targetThreshold}%, the app will scale in toward {scalingMin} replica.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            {infoBox(
+              `Your application will automatically scale between ${scalingMin} and ${scalingMax} replicas based on ${metricType.toLowerCase()}, targeting ${targetThreshold}% with a ${cooldownPeriod}-second cooldown period.`
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+
+  const renderStrategyConfiguration = () => {
+    if (!strategy) {
+      return (
+        <div
+          style={{
+            marginTop: 14,
+            padding: 14,
+            borderRadius: 8,
+            background: "#eef6ff",
+            color: "#2458c6",
+            fontSize: 12,
+          }}
+        >
+          Select a deployment strategy to configure strategy-specific options.
+        </div>
+      );
+    }
+
+    if (strategy === "Zero-Downtime") {
+      return (
+        <>
+          <div
+            style={{
+              marginTop: 14,
+              padding: 20,
+              border: "1px solid #cfe1ff",
+              borderRadius: 12,
+              background: "#eef6ff",
+            }}
+          >
+            <h3 style={{ margin: 0, color: "#2458c6", fontSize: 16 }}>
+              Zero-Downtime Deployment
+            </h3>
+            <p style={{ margin: "5px 0 20px", color: "#526781", fontSize: 13 }}>
+              A new revision is deployed alongside the current one and traffic moves to the new revision only after successful health validation.
+            </p>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: 18,
+              }}
+            >
+              {[
+                ["Rollout Behavior", "100% traffic to latest healthy revision"],
+                ["Automatic Cutover", "Switches traffic after successful health checks"],
+                ["Rollback on Failure", "Automatically rolls back to previous healthy revision"],
+              ].map(([title, description]) => (
+                <div key={title} style={{ borderRight: "1px solid #d8e6f8", paddingRight: 14 }}>
+                  <strong style={{ display: "block", fontSize: 13, color: "#2458c6" }}>{title}</strong>
+                  <span style={{ display: "block", marginTop: 4, fontSize: 11, color: "#71839b" }}>{description}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          {renderAutoScaling(false)}
+        </>
+      );
+    }
+
+    if (strategy === "Blue-Green") {
+      return (
+        <>
+          <div
+            style={{
+              marginTop: 14,
+              padding: 16,
+              border: "1px solid #d8e2ee",
+              borderRadius: 9,
+              background: "#ffffff",
+            }}
+          >
+            <div style={{ display: "grid", gridTemplateColumns: "0.95fr 1fr", gap: 18 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div style={{ padding: 16, borderRadius: 9, background: "#edf5ff", border: "1px solid #cfe1ff", textAlign: "center" }}>
+                  <strong style={{ color: "#2458c6" }}>Blue</strong>
+                  <span style={{ display: "block", marginTop: 15, fontSize: 12, color: "#2458c6" }}>Production Traffic</span>
+                  <strong style={{ display: "block", marginTop: 2, fontSize: 26, color: "#2458c6" }}>100%</strong>
+                  <span style={{ fontSize: 11, color: "#526781" }}>Handles all live traffic</span>
+                </div>
+                <div style={{ padding: 16, borderRadius: 9, background: "#effcf4", border: "1px solid #c8efd9", textAlign: "center" }}>
+                  <strong style={{ color: "#14783d" }}>Green</strong>
+                  <span style={{ display: "block", marginTop: 15, fontSize: 12, color: "#14783d" }}>Ready for Preview</span>
+                  <strong style={{ display: "block", marginTop: 2, fontSize: 26, color: "#14783d" }}>0%</strong>
+                  <span style={{ fontSize: 11, color: "#526781" }}>Available for testing and validation</span>
+                </div>
+              </div>
+
+              <div style={{ borderLeft: "1px solid #dce5ef", paddingLeft: 18 }}>
+                <h3 style={{ margin: "0 0 12px", fontSize: 14 }}>Blue-Green Strategy Configuration</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                  {field("Active Revision", renderSelect(activeRevision, setActiveRevision, ["Blue", "Green"]))}
+                  {field("Preview Revision", renderSelect(previewRevision, setPreviewRevision, ["Green", "Blue"]))}
+                  {field("Preview Label", renderInput(previewLabel, setPreviewLabel))}
+                  {field("Cutover", renderSelect(cutover, setCutover, ["Manual Approval", "Automatic"]))}
+                  {field("Keep Previous Revision", renderSelect(keepPreviousRevision, setKeepPreviousRevision, ["30 minutes", "1 hour", "2 hours"]))}
+                  <div className="component-field">
+                    <label>Auto Rollback</label>
+                    <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8 }}>
+                      <Toggle checked={autoRollback} onChange={setAutoRollback} />
+                      <span style={{ fontSize: 12 }}>{autoRollback ? "On" : "Off"}</span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ marginTop: 12 }}>
+                  {infoBox("Production traffic is currently on Blue. The Green revision is available for preview and testing. After validation, you can promote Green to production using the configured cutover method.")}
+                </div>
+              </div>
+            </div>
+          </div>
+          {renderAutoScaling(false)}
+        </>
+      );
+    }
+
+    if (strategy === "Canary") {
+      return (
+        <>
+          <div
+            style={{
+              marginTop: 14,
+              padding: 18,
+              border: "1px solid #d8e2ee",
+              borderRadius: 9,
+              background: "#ffffff",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 15 }}>Canary Strategy Configuration</h3>
+              <span style={{ fontSize: 12, color: "#71839b" }}>Configure traffic allocation and promotion settings for your canary deployment.</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.4fr 0.8fr 0.9fr 1fr", gap: 10, marginTop: 16 }}>
+              {field("Stable Revision Traffic", renderInput(stableTraffic, setStableTraffic))}
+              {field("Canary Revision Traffic", renderInput(canaryTraffic, setCanaryTraffic))}
+              {field("Promotion Steps", renderSelect(promotionSteps, setPromotionSteps, ["10% → 25% → 50% → 100%", "10% → 50% → 100%", "25% → 50% → 100%"]))}
+              {field("Bake Time", renderInput(bakeTime, setBakeTime))}
+              <div className="component-field">
+                <label>Auto Promote</label>
+                <div style={{ height: 40, display: "flex", alignItems: "center", gap: 8 }}>
+                  <Toggle checked={autoPromote} onChange={setAutoPromote} />
+                  <span style={{ fontSize: 12 }}>{autoPromote ? "On" : "Off"}</span>
+                </div>
+              </div>
+              {field("Failure Action", renderSelect(failureAction, setFailureAction, ["Rollback", "Pause", "Continue"]))}
+            </div>
+
+            <div style={{ marginTop: 14 }}>
+              <label style={{ display: "block", marginBottom: 7, fontSize: 12, fontWeight: 600 }}>Traffic Split Preview</label>
+              <div style={{ display: "flex", height: 22, overflow: "hidden", borderRadius: 11, background: "#eef2ff" }}>
+                <div style={{ width: `${Math.max(0, Math.min(100, Number(stableTraffic) || 0))}%`, background: "#3159eb", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 600 }}>{stableTraffic}%</div>
+                <div style={{ width: `${Math.max(0, Math.min(100, Number(canaryTraffic) || 0))}%`, background: "#8b5cf6", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 600 }}>{canaryTraffic}%</div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "#627692" }}>
+                <span>● Stable Revision ({stableTraffic}%)</span>
+                <span>● Canary Revision ({canaryTraffic}%)</span>
+              </div>
+            </div>
+          </div>
+          {renderAutoScaling(true)}
+        </>
+      );
+    }
+
+    return (
+      <>
+        <div
+          style={{
+            marginTop: 14,
+            padding: 18,
+            border: "1px solid #d8e2ee",
+            borderRadius: 9,
+            background: "#ffffff",
+          }}
+        >
+          <h3 style={{ margin: 0, fontSize: 15 }}>A/B Traffic Split Configuration</h3>
+          <p style={{ margin: "5px 0 16px", color: "#71839b", fontSize: 12 }}>
+            Deploy two revisions and split traffic between them. Monitor performance and promote the winner.
+          </p>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.7fr 1.2fr 0.7fr 0.9fr", gap: 12 }}>
+            {field("Revision A", renderSelect(revisionA, setRevisionA, ["backend-api-v24", "backend-api-v23"]))}
+            {field("Traffic (Revision A)", renderInput(trafficA, setTrafficA))}
+            {field("Revision B", renderSelect(revisionB, setRevisionB, ["backend-api-v25", "backend-api-v24"]))}
+            {field("Traffic (Revision B)", renderInput(trafficB, setTrafficB))}
+            {field("Experiment Duration", renderSelect(experimentDuration, setExperimentDuration, ["7 days", "3 days", "14 days"]))}
+          </div>
+          <div style={{ width: "220px", marginTop: 12 }}>
+            {field("Winner Selection", renderSelect(winnerSelection, setWinnerSelection, ["Manual Review", "Automatic"]))}
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <label style={{ display: "block", marginBottom: 7, fontSize: 12, fontWeight: 600 }}>Traffic Distribution</label>
+            <div style={{ display: "flex", height: 22, overflow: "hidden", borderRadius: 11 }}>
+              <div style={{ width: `${Math.max(0, Math.min(100, Number(trafficA) || 0))}%`, background: "#3159eb", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 600 }}>{trafficA}%</div>
+              <div style={{ width: `${Math.max(0, Math.min(100, Number(trafficB) || 0))}%`, background: "#8b5cf6", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 600 }}>{trafficB}%</div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "#627692" }}>
+              <span>● Revision A ({revisionA})</span>
+              <span>● Revision B ({revisionB})</span>
+            </div>
+          </div>
+        </div>
+        {renderAutoScaling(true)}
+      </>
+    );
+  };
+
+  return (
+    <div className="pipeline-config-page">
+      <aside className="pipeline-config-sidebar">
+        <button
+          type="button"
+          className="pipeline-config-nav-item"
+          onClick={() => navigate(`/devops/projects/${projectId ?? ""}/configure?mode=ci`)}
+        >
+          <Settings size={18} />
+          <span>CI Configure</span>
+        </button>
+
+        <button
+          type="button"
+          className="pipeline-config-nav-item active"
+        >
+          <Settings size={18} />
+          <span>CD Configure</span>
+        </button>
+
+        <button type="button" className="pipeline-config-nav-item">
+          <Clock3 size={18} />
+          <span>Integrations</span>
+        </button>
+
+        <button type="button" className="pipeline-config-nav-item">
+          <Clock3 size={18} />
+          <span>Build History</span>
+        </button>
+      </aside>
+
+      <main className="pipeline-config-main">
+        <div
+          className="pipeline-stepper"
+          style={{
+            width: "100%",
+            maxWidth: "100%",
+            marginBottom: 25,
+            alignItems: "flex-start",
+          }}
+        >
+          {cdSteps.map((step, index) => {
+            const Icon = step.icon;
+            const isActive = cdStep === step.number;
+            const isCompleted = cdStep > step.number;
+
+            return (
+              <div
+                key={step.number}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  flex: index < cdSteps.length - 1 ? 1 : 0,
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  className={`pipeline-step ${isActive ? "active" : isCompleted ? "completed" : ""}`}
+                  style={{ width: "auto", minWidth: 78, flex: "0 0 78px" }}
+                >
+                  <div
+                    className="pipeline-step-circle"
+                    style={
+                      isCompleted
+                        ? { border: "2px solid #20b968", background: "#20b968", color: "#ffffff" }
+                        : undefined
+                    }
+                  >
+                    <Icon size={19} />
+                  </div>
+
+                  <span className="pipeline-step-number">STEP {step.number}</span>
+
+                  <strong>
+                    {step.title}
+                    <br />
+                    {step.subtitle}
+                  </strong>
+
+                  <span
+                    className="pipeline-step-status"
+                    style={
+                      isActive
+                        ? { border: "none", background: "#dceaff", color: "#2864e8" }
+                        : isCompleted
+                          ? { border: "1px solid #c9efd9", background: "#effcf4", color: "#20a85f" }
+                          : undefined
+                    }
+                  >
+                    {isActive ? "In Progress" : isCompleted ? "Completed" : "Pending"}
+                  </span>
+                </div>
+
+                {index < cdSteps.length - 1 && (
+                  <div
+                    className={`pipeline-step-line ${isCompleted ? "active" : ""}`}
+                    style={{ flex: 1, width: "auto", minWidth: 10 }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <section className="pipeline-summary-card">
+          <div className="pipeline-summary-top">
+            <div className="pipeline-created">
+              <CalendarDays size={14} />
+              <span>Created 18 Dec, 2026 • 03:20 PM</span>
+            </div>
+            <span className="pipeline-more">•••</span>
+          </div>
+          <h2>Backend</h2>
+          <p>Containerized backend application with FastAPI, ready for automated deployment.</p>
+        </section>
+
+        {cdStep === 1 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">1</div>
+              <div>
+                <h2>Deployment Target</h2>
+                <p>Choose your deployment target, cloud provider and deployment strategy.</p>
+              </div>
+            </div>
+
+            <div className="component-fields">
+              {field("Delivery Target", renderSelect(deploymentTarget, setDeploymentTarget, ["Azure Container Apps", "Azure Kubernetes Service", "Kubernetes"]))}
+              {field("Cloud Provider", renderSelect(cloudProvider, setCloudProvider, ["Microsoft Azure", "Amazon Web Services", "Google Cloud"]))}
+              {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed", "Container Deployment"]))}
+              {field("Revision Mode", renderSelect(revisionMode, setRevisionMode, ["Single Revision", "Multiple Revision"]))}
+              {field("Traffic Strategy", renderSelect(trafficStrategy, setTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
+              {field("Environment Flow", renderSelect(environmentFlow, setEnvironmentFlow, ["DEV → QA → UAT → PROD", "DEV → QA → PROD", "DEV → UAT → PROD"]))}
+            </div>
+          </section>
+        )}
+
+        {cdStep === 2 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">2</div>
+              <div>
+                <h2>Azure Configuration</h2>
+                <p>Connect and configure your Azure account, authentication, and Container Apps environment.</p>
+              </div>
+            </div>
+
+            <div className="component-fields">
+              {field("Azure Connection", renderSelect(azureConnection, setAzureConnection, ["lit-production", "lit-staging", "lit-development"]))}
+              {field("Authentication Method", renderSelect(authenticationMethod, setAuthenticationMethod, ["Service Principal", "Managed Identity", "Workload Identity / OIDC"]))}
+              {field("Subscription", renderSelect(subscription, setSubscription, ["LIT-Production", "LIT-Staging"]))}
+              {field("Resource Group", renderSelect(resourceGroup, setResourceGroup, ["rg-platform", "rg-production", "rg-staging"]))}
+              {field("Container Apps Environment", renderSelect(containerAppsEnvironment, setContainerAppsEnvironment, ["cae-platform", "cae-production"]))}
+              {field("Environment Region", renderSelect(environmentRegion, setEnvironmentRegion, ["East US", "West US", "Central US"]))}
+              <div className="component-field full-width">
+                <label>Container App Base Name <span>*</span></label>
+                {renderInput(containerAppBaseName, setContainerAppBaseName)}
+                <small style={{ color: "#71839b", marginTop: 5 }}>Used as base name for environment deployments.</small>
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 14 }}>
+              <div>
+                <button type="button" className="validate-button" onClick={() => setAzureValidated(true)} style={{ opacity: 1 }}>
+                  Validate Azure Connection
+                </button>
+                <div style={{ marginTop: 7, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>
+                  ✓ {azureValidated ? "Connected to Microsoft Azure" : "Connection not validated"}
+                </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end" }}>
+                {infoBox("Container Apps target is ready for configuration.")}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {cdStep === 3 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">3</div>
+              <div>
+                <h2>Runtime &amp; Networking</h2>
+                <p>Configure identity, networking and runtime settings for your container app.</p>
+              </div>
+            </div>
+            <div className="component-fields">
+              {field("Managed Identity", renderSelect(managedIdentity, setManagedIdentity, ["backend-containerapp-mi", "platform-managed-mi"]))}
+              {field("Ingress", renderSelect(ingress, setIngress, ["Enabled", "Disabled"]))}
+              {field("Target Port", renderInput(targetPort, setTargetPort))}
+              {field("Min Replicas", renderInput(minReplicas, setMinReplicas))}
+              {field("Max Replicas", renderInput(maxReplicas, setMaxReplicas))}
+              {field("Traffic Strategy", renderSelect(runtimeTrafficStrategy, setRuntimeTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
+              {field("Liveness Probe Path", renderInput(livenessProbePath, setLivenessProbePath))}
+              {field("Readiness Probe Path", renderInput(readinessProbePath, setReadinessProbePath))}
+              {field("Probe Timeout (seconds)", renderInput(probeTimeout, setProbeTimeout))}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+              <button type="button" className="validate-button" onClick={() => setAzureValidated(true)}>Validate Azure Connection</button>
+            </div>
+            <div style={{ marginTop: 7, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>✓ Connected to Microsoft Azure</div>
+          </section>
+        )}
+
+        {cdStep === 4 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">4</div>
+              <div>
+                <h2>Container Registry</h2>
+                <p>Configure your container registry for image storage and access.</p>
+              </div>
+            </div>
+            <div className="component-fields">
+              {field("Managed Identity", renderSelect(registryIdentity, setRegistryIdentity, ["backend-containerapp-mi", "platform-managed-mi"]))}
+              {field("Ingress", renderSelect(registryIngress, setRegistryIngress, ["Enabled", "Disabled"]))}
+              {field("Target Port", renderInput(registryTargetPort, setRegistryTargetPort))}
+              <div className="component-field" />
+              {field("Min Replicas", renderInput(registryMinReplicas, setRegistryMinReplicas))}
+              {field("Traffic Strategy", renderSelect(registryTrafficStrategy, setRegistryTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 22, marginTop: 15, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Toggle checked={ciPushAccess} onChange={setCiPushAccess} /><span style={{ fontSize: 12 }}>CI Push Access</span></div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Toggle checked={containerPullAccess} onChange={setContainerPullAccess} /><span style={{ fontSize: 12 }}>Container App Pull Access</span></div>
+              <button type="button" className="validate-button" onClick={() => setRegistryValidated(true)} style={{ marginLeft: "auto" }}>Validate Registry</button>
+            </div>
+            {registryValidated && <div style={{ marginTop: 8, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>✓ Registry connection validated successfully.</div>}
+          </section>
+        )}
+
+        {cdStep === 5 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">5</div>
+              <div>
+                <h2>Environment Mapping</h2>
+                <p>Map your container app names for each environment.</p>
+              </div>
+            </div>
+            <div className="component-fields" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+              {field("DEV", renderInput(environmentMapping.dev, (value) => setEnvironmentMapping((previous) => ({ ...previous, dev: value }))))}
+              {field("QA", renderInput(environmentMapping.qa, (value) => setEnvironmentMapping((previous) => ({ ...previous, qa: value }))))}
+              {field("UAT", renderInput(environmentMapping.uat, (value) => setEnvironmentMapping((previous) => ({ ...previous, uat: value }))))}
+              {field("PROD", renderInput(environmentMapping.prod, (value) => setEnvironmentMapping((previous) => ({ ...previous, prod: value }))))}
+            </div>
+          </section>
+        )}
+
+        {cdStep === 6 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">6</div>
+              <div>
+                <h2>Promotion Policy</h2>
+                <p>Configure promotion and approval rules for your deployments.</p>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 22, flexWrap: "wrap" }}>
+              {[
+                ["Build Once", "buildOnce"],
+                ["Promote Same Digest", "promoteSameDigest"],
+                ["DEV → QA Auto Promotion", "devQaAuto"],
+                ["QA → UAT Approval Required", "qaUatApproval"],
+                ["UAT → PROD Approval Required", "uatProdApproval"],
+                ["Rollback", "rollback"],
+              ].map(([label, key]) => (
+                <div key={key} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Toggle
+                    checked={promotionPolicy[key as keyof typeof promotionPolicy]}
+                    onChange={(value) => setPromotionPolicy((previous) => ({ ...previous, [key]: value }))}
+                  />
+                  <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>{label}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {cdStep === 7 && (
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number">7</div>
+              <div>
+                <h2>Deployment Strategy</h2>
+                <p>Select the deployment method and strategy. Strategy-specific options will appear after you make a selection.</p>
+              </div>
+            </div>
+
+            <div className="component-fields">
+              {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed", "Container Deployment"]))}
+              {field("Deployment Strategy", renderSelect(strategy, (value) => setStrategy(value as Strategy), ["", "Zero-Downtime", "Blue-Green", "Canary", "A/B Traffic Split"]))}
+              {field("Revision Mode", renderSelect(strategyRevisionMode, setStrategyRevisionMode, ["Single Revision", "Multiple Revision"], !strategy))}
+              {field("Traffic Strategy", renderSelect(strategyTrafficStrategy, setStrategyTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"], !strategy))}
+            </div>
+
+            {renderStrategyConfiguration()}
+          </section>
+        )}
+
+        <div className="pipeline-config-actions">
+          <button type="button" className="pipeline-cancel-button" onClick={handleCdBack}>
+            {cdStep === 1 ? "Cancel" : "Back"}
+          </button>
+          <button type="button" className="pipeline-save-button" onClick={handleCdSaveAndNext}>
+            <span>{cdStep === 7 ? "Save and Continue" : "Save and Next"}</span>
+            <ArrowRight size={17} />
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+};
+
 const PipelineConfiguration = () => {
   const navigate = useNavigate();
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
+
+  const configurationMode =
+    searchParams.get("mode") || "ci";
 
   const [currentStep, setCurrentStep] =
     useState<PipelineStep>(1);
@@ -92,6 +966,12 @@ const PipelineConfiguration = () => {
       setCurrentStep(3);
       return;
     }
+
+    if (currentStep === 3) {
+      navigate(
+        `/devops/projects/${projectId}/configure?mode=cd`
+      );
+    }
   };
 
   const handleCancel = () => {
@@ -143,6 +1023,10 @@ const PipelineConfiguration = () => {
     }, 1200);
   };
 
+  if (configurationMode === "cd") {
+    return <CDConfiguration projectId={projectId} />;
+  }
+
   return (
     <div className="pipeline-config-page">
 
@@ -156,7 +1040,15 @@ const PipelineConfiguration = () => {
           className="pipeline-config-nav-item active"
         >
           <Settings size={18} />
-          <span>Configure</span>
+          <span>CI Configure</span>
+        </button>
+
+        <button
+          type="button"
+          className="pipeline-config-nav-item"
+        >
+          <Settings size={18} />
+          <span>CD Configure</span>
         </button>
 
         <button

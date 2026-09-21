@@ -3,6 +3,7 @@ import {
   ChevronDown,
   CircleUserRound,
   HelpCircle,
+  Menu,
   Plus,
   Settings,
   UsersRound,
@@ -16,6 +17,8 @@ import {
   useParams,
 } from "react-router-dom";
 
+import { useState } from "react";
+
 import nexaLogo from "../../assets/logo/nexalogo.png";
 
 import "./DevOps.css";
@@ -24,6 +27,9 @@ const DevOpsLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { projectId } = useParams();
+
+  const [isSidebarCollapsed, setIsSidebarCollapsed] =
+    useState(false);
 
   const getProjectName = () => {
     if (!projectId) {
@@ -75,9 +81,7 @@ const DevOpsLayout = () => {
     }
 
     if (
-      location.pathname.includes(
-        "/projects/"
-      ) &&
+      location.pathname.includes("/projects/") &&
       location.pathname.endsWith("/add-pipeline")
     ) {
       return "New pipelines creating";
@@ -95,11 +99,36 @@ const DevOpsLayout = () => {
 
   return (
     <div className="devops-page">
-      {/* =====================================================
-          TOP HEADER
-      ===================================================== */}
+      {/* TOP HEADER */}
       <header className="devops-header">
         <div className="header-left">
+
+          {/* SIDEBAR TOGGLE */}
+          <button
+            type="button"
+            className="sidebar-menu-button"
+            aria-label={
+              isSidebarCollapsed
+                ? "Expand sidebar"
+                : "Collapse sidebar"
+            }
+            title={
+              isSidebarCollapsed
+                ? "Expand sidebar"
+                : "Collapse sidebar"
+            }
+            onClick={() =>
+              setIsSidebarCollapsed(
+                (previousState) => !previousState
+              )
+            }
+          >
+            <Menu
+              size={22}
+              strokeWidth={1.8}
+            />
+          </button>
+
           <img
             src={nexaLogo}
             alt="Nexa"
@@ -161,15 +190,17 @@ const DevOpsLayout = () => {
         </div>
       </header>
 
-      {/* =====================================================
-          BODY
-      ===================================================== */}
+      {/* BODY */}
       <div className="devops-body">
 
-        {/* =================================================
-            SIDEBAR
-        ================================================= */}
-        <aside className="devops-sidebar">
+        {/* SIDEBAR */}
+        <aside
+          className={`devops-sidebar ${
+            isSidebarCollapsed
+              ? "devops-sidebar-collapsed"
+              : ""
+          }`}
+        >
           <nav className="sidebar-navigation">
 
             {/* New Project */}
@@ -184,15 +215,22 @@ const DevOpsLayout = () => {
               onClick={() =>
                 navigate("/devops/new-project")
               }
+              title={
+                isSidebarCollapsed
+                  ? "New Project"
+                  : undefined
+              }
             >
               <Plus
                 size={19}
                 strokeWidth={1.8}
               />
 
-              <span>
-                New Project
-              </span>
+              {!isSidebarCollapsed && (
+                <span>
+                  New Project
+                </span>
+              )}
             </button>
 
             {/* Projects */}
@@ -207,30 +245,44 @@ const DevOpsLayout = () => {
               onClick={() =>
                 navigate("/devops/projects")
               }
+              title={
+                isSidebarCollapsed
+                  ? "Projects"
+                  : undefined
+              }
             >
               <Workflow
                 size={19}
                 strokeWidth={1.8}
               />
 
-              <span>
-                Projects
-              </span>
+              {!isSidebarCollapsed && (
+                <span>
+                  Projects
+                </span>
+              )}
             </button>
 
             {/* People */}
             <button
               type="button"
               className="sidebar-item"
+              title={
+                isSidebarCollapsed
+                  ? "People"
+                  : undefined
+              }
             >
               <UsersRound
                 size={19}
                 strokeWidth={1.8}
               />
 
-              <span>
-                People
-              </span>
+              {!isSidebarCollapsed && (
+                <span>
+                  People
+                </span>
+              )}
             </button>
 
             <div className="sidebar-divider" />
@@ -239,44 +291,62 @@ const DevOpsLayout = () => {
             <button
               type="button"
               className="sidebar-item alerts-item"
+              title={
+                isSidebarCollapsed
+                  ? "Alerts"
+                  : undefined
+              }
             >
               <Bell
                 size={18}
                 strokeWidth={1.8}
               />
 
-              <span>
-                Alerts
-              </span>
+              {!isSidebarCollapsed && (
+                <>
+                  <span>
+                    Alerts
+                  </span>
 
-              <span className="alert-count">
-                9+
-              </span>
+                  <span className="alert-count">
+                    9+
+                  </span>
+                </>
+              )}
+
+              {isSidebarCollapsed && (
+                <span className="alert-count">
+                  9+
+                </span>
+              )}
             </button>
 
             {/* Help */}
             <button
               type="button"
               className="sidebar-item"
+              title={
+                isSidebarCollapsed
+                  ? "Help"
+                  : undefined
+              }
             >
               <HelpCircle
                 size={19}
                 strokeWidth={1.8}
               />
 
-              <span>
-                Help
-              </span>
+              {!isSidebarCollapsed && (
+                <span>
+                  Help
+                </span>
+              )}
             </button>
           </nav>
         </aside>
 
-        {/* =================================================
-            MAIN AREA
-        ================================================= */}
+        {/* MAIN AREA */}
         <main className="devops-main">
-
-          {/* Account / Breadcrumb */}
           <div className="account-bar">
             <span>
               Account: rajesh1357
@@ -315,11 +385,9 @@ const DevOpsLayout = () => {
             )}
           </div>
 
-          {/* Page Content */}
           <div className="devops-page-content">
             <Outlet />
           </div>
-
         </main>
       </div>
     </div>

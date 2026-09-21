@@ -18,6 +18,7 @@ import "./ProjectDetails.css";
 
 interface Pipeline {
   name: string;
+  runId: string;
   branch: string;
   repository: string;
   health: number;
@@ -27,6 +28,7 @@ interface Pipeline {
 const pipelines: Pipeline[] = [
   {
     name: "Frontend",
+    runId: "frontend-001",
     branch: "main",
     repository: "github.com/inspire-org/frontend",
     health: 91,
@@ -34,6 +36,7 @@ const pipelines: Pipeline[] = [
   },
   {
     name: "Backend API",
+    runId: "backend-api-001",
     branch: "main",
     repository: "github.com/inspire-org/backend-api",
     health: 92,
@@ -41,6 +44,7 @@ const pipelines: Pipeline[] = [
   },
   {
     name: "Auth Service",
+    runId: "auth-service-001",
     branch: "develop",
     repository: "github.com/inspire-org/auth-service",
     health: 76,
@@ -48,6 +52,7 @@ const pipelines: Pipeline[] = [
   },
   {
     name: "Data Pipeline",
+    runId: "data-pipeline-001",
     branch: "develop",
     repository: "github.com/inspire-org/data-pipeline",
     health: 96,
@@ -55,6 +60,7 @@ const pipelines: Pipeline[] = [
   },
   {
     name: "Notification Svc",
+    runId: "notification-service-001",
     branch: "main",
     repository: "github.com/inspire-org/notification-service",
     health: 93,
@@ -62,6 +68,7 @@ const pipelines: Pipeline[] = [
   },
   {
     name: "User Interface",
+    runId: "user-interface-001",
     branch: "feature",
     repository: "github.com/inspire-org/user-interface",
     health: 90,
@@ -80,6 +87,16 @@ const ProjectDetails = () => {
   const handleCreatePipeline = () => {
     navigate(
       `/devops/projects/${projectId}/add-pipeline`
+    );
+  };
+
+  /* =====================================================
+     PIPELINE RUN
+  ====================================================== */
+
+  const handlePipelineClick = (runId: string) => {
+    navigate(
+      `/devops/projects/${projectId}/run/${runId}`
     );
   };
 
@@ -229,7 +246,28 @@ const ProjectDetails = () => {
 
             <tbody>
               {pipelines.map((pipeline) => (
-                <tr key={pipeline.name}>
+                <tr
+                  key={pipeline.name}
+                  onClick={() =>
+                    handlePipelineClick(
+                      pipeline.runId
+                    )
+                  }
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" ||
+                      event.key === " "
+                    ) {
+                      event.preventDefault();
+
+                      handlePipelineClick(
+                        pipeline.runId
+                      );
+                    }
+                  }}
+                >
 
                   {/* PIPELINE NAME */}
 
@@ -316,6 +354,13 @@ const ProjectDetails = () => {
                         type="button"
                         className="pipeline-action-button"
                         aria-label={`View ${pipeline.name}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+
+                          handlePipelineClick(
+                            pipeline.runId
+                          );
+                        }}
                       >
                         <Eye size={16} />
                       </button>
@@ -324,6 +369,9 @@ const ProjectDetails = () => {
                         type="button"
                         className="pipeline-action-button"
                         aria-label={`Configure ${pipeline.name}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                        }}
                       >
                         <Settings size={16} />
                       </button>
