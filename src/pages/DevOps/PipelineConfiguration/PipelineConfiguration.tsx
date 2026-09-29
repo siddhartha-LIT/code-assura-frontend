@@ -18,6 +18,11 @@ import {
   Target,
   Zap,
   X,
+  Eye,
+  EyeOff,
+  Info,
+  Save,
+  TestTube2,
 } from "lucide-react";
 
 import { useState, type ReactNode } from "react";
@@ -46,13 +51,56 @@ const CDConfiguration = ({
   const [environmentFlow, setEnvironmentFlow] = useState("DEV → QA → UAT → PROD");
 
   const [azureConnection, setAzureConnection] = useState("lit-production");
-  const [authenticationMethod, setAuthenticationMethod] = useState("Service Principal");
+  const [authenticationMethod, setAuthenticationMethod] = useState("");
   const [subscription, setSubscription] = useState("LIT-Production");
   const [resourceGroup, setResourceGroup] = useState("rg-platform");
   const [containerAppsEnvironment, setContainerAppsEnvironment] = useState("cae-platform");
   const [environmentRegion, setEnvironmentRegion] = useState("East US");
   const [containerAppBaseName, setContainerAppBaseName] = useState("backend-api");
   const [azureValidated, setAzureValidated] = useState(true);
+
+  // Cloud authentication modal state
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [showClientSecret, setShowClientSecret] = useState(false);
+
+  const [servicePrincipalConfig, setServicePrincipalConfig] = useState({
+    connectionName: "lit-production-sp",
+    tenantId: "72f988bf-86f1-41af-91ab-2d7cd011db47",
+    clientId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    clientSecret: "••••••••••••••••••••••",
+    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
+    resourceGroup: "rg-platform",
+    description:
+      "Service principal connection for backend pipeline using LohiyaAI platform",
+  });
+
+  const [managedIdentityConfig, setManagedIdentityConfig] = useState({
+    connectionName: "lit-production-mi",
+    identityType: "User Assigned",
+    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
+    resourceGroup: "rg-platform",
+    managedIdentity: "lohiyai-deploy-mi",
+    description:
+      "Managed identity for backend pipeline using LohiyaAI platform",
+  });
+
+  const [oidcConfig, setOidcConfig] = useState({
+    connectionName: "lit-production-oidc",
+    tenantId: "72f988bf-86f1-41af-91ab-2d7cd011db47",
+    clientId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
+    resourceGroup: "rg-platform",
+    issuerUrl: "https://oidc.lohiyai.com",
+    subjectIdentifier: "platform:project:backend-pipeline",
+    audience: "api://AzureADTokenExchange",
+    description:
+      "OIDC connection for backend pipeline using LohiyaAI platform",
+  });
+
+  const [managedIdentityResolved, setManagedIdentityResolved] =
+    useState(true);
+  const [oidcFederationVerified, setOidcFederationVerified] =
+    useState(true);
 
   const [managedIdentity, setManagedIdentity] = useState("backend-containerapp-mi");
   const [ingress, setIngress] = useState("Enabled");
@@ -149,35 +197,69 @@ const CDConfiguration = ({
     navigate("/devops/projects");
   };
 
-  const renderSelect = (
+  const handleAuthenticationMethodChange = (value: string) => {
+    setAuthenticationMethod(value);
+    setShowClientSecret(false);
+    setAuthModalOpen(true);
+  };
+
+  const closeAuthenticationModal = () => {
+    setAuthModalOpen(false);
+    setShowClientSecret(false);
+  };
+
+  const handleTestAuthentication = () => {
+    if (authenticationMethod === "Managed Identity") {
+      setManagedIdentityResolved(true);
+    }
+
+    if (authenticationMethod === "Workload Identity / OIDC") {
+      setOidcFederationVerified(true);
+    }
+
+    setAzureValidated(true);
+  };
+
+  const handleSaveAuthentication = () => {
+    setAzureValidated(true);
+    setAuthModalOpen(false);
+    setShowClientSecret(false);
+  };
+
+  const authModalField = (
+    label: string,
+    control: ReactNode,
+    required = true
+  ) => (
+    <div className="cloud-auth-modal-field">
+      <label>
+        {label} {required && <span>*</span>}
+      </label>
+      {control}
+    </div>
+  );
+
+  const authModalInput = (
     value: string,
     onChange: (value: string) => void,
-    options: string[],
-    disabled = false
+    type = "text"
   ) => (
-    <div
-      className="select-field"
-      style={{
-        position: "relative",
-        opacity: disabled ? 0.65 : 1,
-      }}
-    >
+    <input
+      type={type}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+
+  const authModalSelect = (
+    value: string,
+    onChange: (value: string) => void,
+    options: string[]
+  ) => (
+    <div className="cloud-auth-modal-select">
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-        style={{
-          width: "100%",
-          height: "100%",
-          border: "none",
-          outline: "none",
-          background: "transparent",
-          color: "#172033",
-          font: "inherit",
-          appearance: "none",
-          cursor: disabled ? "not-allowed" : "pointer",
-          paddingRight: 28,
-        }}
       >
         {options.map((option) => (
           <option key={option} value={option}>
@@ -185,16 +267,660 @@ const CDConfiguration = ({
           </option>
         ))}
       </select>
-      <ChevronDown
-        size={17}
-        style={{
-          position: "absolute",
-          right: 12,
-          pointerEvents: "none",
-        }}
-      />
+
+      <ChevronDown size={16} />
     </div>
   );
+
+  const renderAuthenticationModal = () => {
+    if (!authModalOpen) {
+      return null;
+    }
+
+    const renderServicePrincipalModal = () => (
+      <div className="cloud-auth-modal-overlay" onClick={closeAuthenticationModal}>
+        <div
+          className="cloud-auth-modal"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="cloud-auth-modal-header">
+            <div className="cloud-auth-modal-title-wrap">
+              <div className="cloud-auth-modal-title-icon">
+                <Settings size={20} />
+              </div>
+              <h2>Service Principal Configuration</h2>
+            </div>
+
+            <button
+              type="button"
+              className="cloud-auth-modal-close"
+              onClick={closeAuthenticationModal}
+              aria-label="Close"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="cloud-auth-info-box">
+            <Info size={22} />
+            <div>
+              <strong>
+                Use Azure service principal authentication with client credentials.
+              </strong>
+              <span>
+                Service principal authentication uses Azure client credentials and
+                should be used only when workload identity or managed identity is
+                not available.
+              </span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-fields">
+            {authModalField(
+              "Connection Name",
+              authModalInput(
+                servicePrincipalConfig.connectionName,
+                (value) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    connectionName: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Authentication Method",
+              authModalSelect(authenticationMethod, handleAuthenticationMethodChange, [
+                "Service Principal",
+                "Managed Identity",
+                "Workload Identity / OIDC",
+              ])
+            )}
+
+            {authModalField(
+              "Tenant ID",
+              authModalInput(
+                servicePrincipalConfig.tenantId,
+                (value) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    tenantId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Client / Application ID",
+              authModalInput(
+                servicePrincipalConfig.clientId,
+                (value) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    clientId: value,
+                  }))
+              )
+            )}
+
+            <div className="cloud-auth-modal-field">
+              <label>
+                Client Secret <span>*</span>
+              </label>
+
+              <div className="cloud-auth-password-input">
+                <input
+                  type={showClientSecret ? "text" : "password"}
+                  value={servicePrincipalConfig.clientSecret}
+                  onChange={(event) =>
+                    setServicePrincipalConfig((previous) => ({
+                      ...previous,
+                      clientSecret: event.target.value,
+                    }))
+                  }
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowClientSecret((previous) => !previous)
+                  }
+                  aria-label={
+                    showClientSecret
+                      ? "Hide client secret"
+                      : "Show client secret"
+                  }
+                >
+                  {showClientSecret ? (
+                    <EyeOff size={18} />
+                  ) : (
+                    <Eye size={18} />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {authModalField(
+              "Subscription ID",
+              authModalInput(
+                servicePrincipalConfig.subscriptionId,
+                (value) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    subscriptionId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Default Resource Group",
+              authModalSelect(
+                servicePrincipalConfig.resourceGroup,
+                (value) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    resourceGroup: value,
+                  })),
+                ["rg-platform", "rg-production", "rg-staging"]
+              )
+            )}
+
+            {authModalField(
+              "Description",
+              <textarea
+                value={servicePrincipalConfig.description}
+                onChange={(event) =>
+                  setServicePrincipalConfig((previous) => ({
+                    ...previous,
+                    description: event.target.value,
+                  }))
+                }
+              />,
+              false
+            )}
+          </div>
+
+          <div className="cloud-auth-validation-box">
+            <div>
+              <CircleCheck size={18} />
+              <span>Credentials verified</span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Connected to Microsoft Azure</span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Subscription access validated</span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-actions">
+            <button
+              type="button"
+              className="cloud-auth-test-button"
+              onClick={handleTestAuthentication}
+            >
+              <TestTube2 size={17} />
+              <span>Test Azure Login</span>
+            </button>
+
+            <button
+              type="button"
+              className="cloud-auth-save-button"
+              onClick={handleSaveAuthentication}
+            >
+              <Save size={17} />
+              <span>Save Connection</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
+    const renderManagedIdentityModal = () => (
+      <div className="cloud-auth-modal-overlay" onClick={closeAuthenticationModal}>
+        <div
+          className="cloud-auth-modal managed-identity-modal"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="cloud-auth-modal-header">
+            <div className="cloud-auth-modal-title-wrap">
+              <div className="cloud-auth-modal-title-icon">
+                <Shield size={20} />
+              </div>
+              <h2>Managed Identity Configuration</h2>
+            </div>
+
+            <button
+              type="button"
+              className="cloud-auth-modal-close"
+              onClick={closeAuthenticationModal}
+              aria-label="Close"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="cloud-auth-info-box">
+            <Info size={22} />
+            <div>
+              <span>
+                Managed identity works when the platform runtime is hosted on
+                Azure. It enables secure, secretless authentication to Microsoft
+                Azure using Azure Managed Identity.
+              </span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-fields">
+            {authModalField(
+              "Connection Name",
+              authModalInput(
+                managedIdentityConfig.connectionName,
+                (value) =>
+                  setManagedIdentityConfig((previous) => ({
+                    ...previous,
+                    connectionName: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Authentication Method",
+              authModalSelect(authenticationMethod, handleAuthenticationMethodChange, [
+                "Service Principal",
+                "Managed Identity",
+                "Workload Identity / OIDC",
+              ])
+            )}
+
+            <div className="cloud-auth-modal-field">
+              <label>
+                Identity Type <span>*</span>
+              </label>
+
+              <div className="cloud-auth-radio-group">
+                {["System Assigned", "User Assigned"].map((type) => (
+                  <label
+                    key={type}
+                    className={`cloud-auth-radio ${
+                      managedIdentityConfig.identityType === type
+                        ? "selected"
+                        : ""
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="identity-type"
+                      value={type}
+                      checked={managedIdentityConfig.identityType === type}
+                      onChange={() =>
+                        setManagedIdentityConfig((previous) => ({
+                          ...previous,
+                          identityType: type,
+                        }))
+                      }
+                    />
+                    <span>{type}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {authModalField(
+              "Subscription ID",
+              authModalInput(
+                managedIdentityConfig.subscriptionId,
+                (value) =>
+                  setManagedIdentityConfig((previous) => ({
+                    ...previous,
+                    subscriptionId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Default Resource Group",
+              authModalSelect(
+                managedIdentityConfig.resourceGroup,
+                (value) =>
+                  setManagedIdentityConfig((previous) => ({
+                    ...previous,
+                    resourceGroup: value,
+                  })),
+                ["rg-platform", "rg-production", "rg-staging"]
+              )
+            )}
+
+            {authModalField(
+              "Managed Identity",
+              authModalSelect(
+                managedIdentityConfig.managedIdentity,
+                (value) =>
+                  setManagedIdentityConfig((previous) => ({
+                    ...previous,
+                    managedIdentity: value,
+                  })),
+                ["lohiyai-deploy-mi", "backend-containerapp-mi", "platform-managed-mi"]
+              )
+            )}
+
+            {authModalField(
+              "Description",
+              <textarea
+                value={managedIdentityConfig.description}
+                onChange={(event) =>
+                  setManagedIdentityConfig((previous) => ({
+                    ...previous,
+                    description: event.target.value,
+                  }))
+                }
+              />,
+              false
+            )}
+          </div>
+
+          <div className="cloud-auth-validation-box">
+            <div>
+              <CircleCheck size={18} />
+              <span>
+                {managedIdentityResolved
+                  ? "Managed identity resolved"
+                  : "Managed identity not resolved"}
+              </span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Connected to Microsoft Azure</span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Subscription access validated</span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-actions">
+            <button
+              type="button"
+              className="cloud-auth-test-button"
+              onClick={handleTestAuthentication}
+            >
+              <TestTube2 size={17} />
+              <span>Test Connection</span>
+            </button>
+
+            <button
+              type="button"
+              className="cloud-auth-save-button"
+              onClick={handleSaveAuthentication}
+            >
+              <Save size={17} />
+              <span>Save Connection</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
+    const renderOidcModal = () => (
+      <div className="cloud-auth-modal-overlay" onClick={closeAuthenticationModal}>
+        <div
+          className="cloud-auth-modal oidc-modal"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="cloud-auth-modal-header">
+            <div className="cloud-auth-modal-title-wrap">
+              <div className="cloud-auth-modal-title-icon">
+                <Zap size={20} />
+              </div>
+              <h2>Workload Identity / OIDC Configuration</h2>
+            </div>
+
+            <button
+              type="button"
+              className="cloud-auth-modal-close"
+              onClick={closeAuthenticationModal}
+              aria-label="Close"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="cloud-auth-info-box">
+            <Info size={22} />
+            <div>
+              <span>
+                Workload Identity / OIDC enables secure, passwordless
+                authentication from the platform to Microsoft Azure.
+              </span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-fields">
+            {authModalField(
+              "Connection Name",
+              authModalInput(
+                oidcConfig.connectionName,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    connectionName: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Authentication Method",
+              authModalSelect(authenticationMethod, handleAuthenticationMethodChange, [
+                "Service Principal",
+                "Managed Identity",
+                "Workload Identity / OIDC",
+              ])
+            )}
+
+            {authModalField(
+              "Tenant ID",
+              authModalInput(
+                oidcConfig.tenantId,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    tenantId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Client / Application ID",
+              authModalInput(
+                oidcConfig.clientId,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    clientId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Subscription ID",
+              authModalInput(
+                oidcConfig.subscriptionId,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    subscriptionId: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Default Resource Group",
+              authModalSelect(
+                oidcConfig.resourceGroup,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    resourceGroup: value,
+                  })),
+                ["rg-platform", "rg-production", "rg-staging"]
+              )
+            )}
+
+            {authModalField(
+              "OIDC Issuer URL",
+              authModalInput(
+                oidcConfig.issuerUrl,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    issuerUrl: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Subject Identifier",
+              authModalInput(
+                oidcConfig.subjectIdentifier,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    subjectIdentifier: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Audience",
+              authModalInput(
+                oidcConfig.audience,
+                (value) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    audience: value,
+                  }))
+              )
+            )}
+
+            {authModalField(
+              "Description",
+              <textarea
+                value={oidcConfig.description}
+                onChange={(event) =>
+                  setOidcConfig((previous) => ({
+                    ...previous,
+                    description: event.target.value,
+                  }))
+                }
+              />,
+              false
+            )}
+          </div>
+
+          <div className="cloud-auth-validation-box">
+            <div>
+              <CircleCheck size={18} />
+              <span>
+                {oidcFederationVerified
+                  ? "OIDC federation verified"
+                  : "OIDC federation not verified"}
+              </span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Connected to Microsoft Azure</span>
+            </div>
+            <div>
+              <CircleCheck size={18} />
+              <span>Subscription access validated</span>
+            </div>
+          </div>
+
+          <div className="cloud-auth-modal-actions">
+            <button
+              type="button"
+              className="cloud-auth-test-button"
+              onClick={handleTestAuthentication}
+            >
+              <TestTube2 size={17} />
+              <span>Test OIDC Login</span>
+            </button>
+
+            <button
+              type="button"
+              className="cloud-auth-save-button"
+              onClick={handleSaveAuthentication}
+            >
+              <Save size={17} />
+              <span>Save Connection</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+
+    if (authenticationMethod === "Managed Identity") {
+      return renderManagedIdentityModal();
+    }
+
+    if (authenticationMethod === "Workload Identity / OIDC") {
+      return renderOidcModal();
+    }
+
+    return renderServicePrincipalModal();
+  };
+
+  const renderSelect = (
+  value: string,
+  onChange: (value: string) => void,
+  options: string[],
+  disabled = false
+) => (
+  <div
+    className="select-field"
+    style={{
+      position: "relative",
+      opacity: disabled ? 0.65 : 1,
+    }}
+  >
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      disabled={disabled}
+      style={{
+        width: "100%",
+        height: "100%",
+        border: "none",
+        outline: "none",
+        background: "transparent",
+        color: value ? "#172033" : "#8292a7",
+        font: "inherit",
+        appearance: "none",
+        cursor: disabled ? "not-allowed" : "pointer",
+        paddingRight: 28,
+      }}
+    >
+      <option value="" disabled>
+        Select
+      </option>
+
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
+
+    <ChevronDown
+      size={17}
+      style={{
+        position: "absolute",
+        right: 12,
+        pointerEvents: "none",
+      }}
+    />
+  </div>
+);
 
   const renderInput = (
     value: string,
@@ -728,7 +1454,18 @@ const CDConfiguration = ({
 
             <div className="component-fields">
               {field("Azure Connection", renderSelect(azureConnection, setAzureConnection, ["lit-production", "lit-staging", "lit-development"]))}
-              {field("Authentication Method", renderSelect(authenticationMethod, setAuthenticationMethod, ["Service Principal", "Managed Identity", "Workload Identity / OIDC"]))}
+              {field(
+                "Authentication Method",
+                renderSelect(
+                  authenticationMethod,
+                  handleAuthenticationMethodChange,
+                  [
+                    "Service Principal",
+                    "Managed Identity",
+                    "Workload Identity / OIDC",
+                  ]
+                )
+              )}
               {field("Subscription", renderSelect(subscription, setSubscription, ["LIT-Production", "LIT-Staging"]))}
               {field("Resource Group", renderSelect(resourceGroup, setResourceGroup, ["rg-platform", "rg-production", "rg-staging"]))}
               {field("Container Apps Environment", renderSelect(containerAppsEnvironment, setContainerAppsEnvironment, ["cae-platform", "cae-production"]))}
@@ -887,6 +1624,8 @@ const CDConfiguration = ({
             <ArrowRight size={17} />
           </button>
         </div>
+
+        {renderAuthenticationModal()}
       </main>
     </div>
   );
@@ -1046,6 +1785,11 @@ const PipelineConfiguration = () => {
         <button
           type="button"
           className="pipeline-config-nav-item"
+          onClick={() =>
+            navigate(
+              `/devops/projects/${projectId ?? ""}/configure?mode=cd`
+            )
+          }
         >
           <Settings size={18} />
           <span>CD Configure</span>

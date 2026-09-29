@@ -191,8 +191,8 @@
   overflow-x: auto;
   overflow-y: hidden;
 
-  padding-top: 42px;
-  padding-bottom: 31px;
+  padding-top: 52px;
+  padding-bottom: 28px;
 
   scrollbar-width: thin;
   scrollbar-color: #bdc8d6 transparent;
@@ -240,10 +240,10 @@
    * The extra 70px is reserved for the connector arrow
    * between this card and the next card.
    */
-  width: 280px;
-  min-width: 280px;
+  width: 285px;
+  min-width: 285px;
 
-  height: 220px;
+  height: 225px;
 
   flex-shrink: 0;
 }
@@ -256,8 +256,8 @@
 .pipeline-stage-card {
   position: relative;
 
-  width: 210px;
-  height: 190px;
+  width: 225px;
+  height: 195px;
 
   box-sizing: border-box;
 
@@ -271,106 +271,168 @@
 
 
 /* =========================================================
-   TOP STATUS CIRCLE
+   STAGE STATUS ICON
+
+   The supplied PNG/GIF already contains its own circular artwork.
+   Do not add another CSS circle around it.
 ========================================================= */
 
 .pipeline-stage-status-circle {
   position: absolute;
+  top: -45px;
+  right: 12px;
+  left: auto;
 
-  top: -43px;
-  left: 50%;
-
-  width: 39px;
-  height: 39px;
-
-  transform: translateX(-50%);
+  width: 42px;
+  height: 42px;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  border-radius: 50%;
-
-  background: #ffffff;
-
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   z-index: 5;
 }
 
-
-/* Passed */
-
-.pipeline-stage-passed .pipeline-stage-status-circle {
-  border: 1.5px solid #10b968;
-  color: #0eaa59;
+.pipeline-stage-status-image {
+  width: 42px;
+  height: 42px;
+  display: block;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  mix-blend-mode: darken;
 }
 
+/* The completed PNG already contains its own green circular artwork. */
 
-/* Running */
-
-.pipeline-stage-running .pipeline-stage-status-circle {
+.pipeline-running-stage-icon {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  display: block;
   border: 1.5px solid #2879ff;
-  color: #2879ff;
+  border-radius: 50%;
+  background: #ffffff;
+  box-sizing: border-box;
 }
 
-
-/* Pending */
-
-.pipeline-stage-pending .pipeline-stage-status-circle {
-  border: 1.5px solid #d4dce6;
-  color: #d4dce6;
+.running-stage-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c7dcff;
+  transform: translate(-50%, -50%);
 }
 
+.running-stage-dot-1 { left: 50%; top: 11%; }
+.running-stage-dot-2 { left: 78%; top: 22%; }
+.running-stage-dot-3 { left: 89%; top: 50%; }
+.running-stage-dot-4 { left: 78%; top: 78%; }
+.running-stage-dot-5 { left: 50%; top: 89%; }
+.running-stage-dot-6 { left: 22%; top: 78%; }
+.running-stage-dot-7 { left: 11%; top: 50%; }
+.running-stage-dot-8 { left: 22%; top: 22%; }
 
-/* Green inner completed icon */
+.running-stage-dot-1,
+.running-stage-dot-2,
+.running-stage-dot-3,
+.running-stage-dot-4,
+.running-stage-dot-5,
+.running-stage-dot-6,
+.running-stage-dot-7,
+.running-stage-dot-8 {
+  animation: running-dot-cycle 1.1s linear infinite;
+}
 
-.stage-complete-symbol {
-  width: 25px;
-  height: 25px;
+.running-stage-dot-1 { animation-delay: 0s; }
+.running-stage-dot-2 { animation-delay: -0.1375s; }
+.running-stage-dot-3 { animation-delay: -0.275s; }
+.running-stage-dot-4 { animation-delay: -0.4125s; }
+.running-stage-dot-5 { animation-delay: -0.55s; }
+.running-stage-dot-6 { animation-delay: -0.6875s; }
+.running-stage-dot-7 { animation-delay: -0.825s; }
+.running-stage-dot-8 { animation-delay: -0.9625s; }
 
+@keyframes running-dot-cycle {
+  0%, 100% {
+    background: #2879ff;
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 1;
+  }
+  12.5% {
+    background: #2879ff;
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 1;
+  }
+  25% {
+    background: #c7dcff;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    background: #c7dcff;
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.8;
+  }
+}
+
+.pipeline-failed-stage-icon {
+  position: relative;
+  width: 46px;
+  height: 46px;
   display: flex;
   align-items: center;
   justify-content: center;
-
+  border: 1.5px solid #ff3b3b;
   border-radius: 50%;
-
-  background: #e8faef;
-
-  color: #0eaa59;
+  background: #ffffff;
+  box-sizing: border-box;
 }
 
+.pipeline-failed-heart {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ef2f2f;
+  color: #ffffff;
+  font-size: 21px;
+  line-height: 1;
+  font-family: Arial, sans-serif;
+  transform: translateY(-1px);
+}
 
-/* =========================================================
-   CONNECTOR DOT
-========================================================= */
-
-.pipeline-stage-connector-dot {
+.pipeline-failed-crack {
   position: absolute;
+  width: 2px;
+  height: 19px;
+  background: #ffffff;
+  transform: rotate(28deg);
+  top: 14px;
+  left: 23px;
+}
 
-  top: -7px;
-  left: 50%;
-
-  width: 7px;
-  height: 7px;
-
-  transform: translateX(-50%);
-
+.pipeline-stage-pending-icon {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #7f8da0;
   border-radius: 50%;
-
-  z-index: 4;
+  background: #ffffff;
+  color: #68778a;
+  box-sizing: border-box;
 }
-
-.pipeline-stage-passed .pipeline-stage-connector-dot {
-  background: #10b968;
-}
-
-.pipeline-stage-running .pipeline-stage-connector-dot {
-  background: #2879ff;
-}
-
-.pipeline-stage-pending .pipeline-stage-connector-dot {
-  background: #d4dce6;
-}
-
 
 /* =========================================================
    CARD HEADER
@@ -424,6 +486,10 @@
 
 .pipeline-stage-pending .pipeline-stage-name svg {
   color: #9aabc0;
+}
+
+.pipeline-stage-failed .pipeline-stage-name svg {
+  color: #ef3f3f;
 }
 
 .pipeline-stage-count {
@@ -502,6 +568,16 @@
   color: #8da2ba;
 }
 
+/* Failed */
+
+.pipeline-stage-status.failed {
+  border-color: #ff4b4b;
+
+  background: #fff3f3;
+
+  color: #ef3f3f;
+}
+
 .status-small-dot {
   width: 5px;
   height: 5px;
@@ -519,6 +595,10 @@
 
 .pipeline-stage-status.pending .status-small-dot {
   background: #9aabc0;
+}
+
+.pipeline-stage-status.failed .status-small-dot {
+  background: #ef3f3f;
 }
 
 .pipeline-stage-duration {
@@ -626,8 +706,37 @@
   white-space: nowrap;
 }
 
+.pipeline-step-running img.pipeline-step-running-gif {
+  width: 14px;
+  height: 14px;
+  display: block;
+  object-fit: contain;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.step-failed {
+  width: 14px;
+  height: 14px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #ef3f3f;
+  color: #ffffff;
+}
+
 .pipeline-step-name-running {
   color: #2c70c9;
+
+  font-weight: 600;
+}
+
+.pipeline-step-name-failed {
+  color: #ef3f3f;
 
   font-weight: 600;
 }
@@ -649,10 +758,10 @@
   position: absolute;
 
   top: 0;
-  left: 210px;
+  left: 225px;
 
-  width: 70px;
-  height: 190px;
+  width: 60px;
+  height: 195px;
 
   pointer-events: none;
   z-index: 2;
@@ -666,10 +775,10 @@
 
   position: absolute;
 
-  top: 89px;
+  top: 91px;
   left: 0;
 
-  width: 61px;
+  width: 51px;
   height: 1.5px;
 
   background: #9aaabd;
@@ -683,7 +792,7 @@
 
   position: absolute;
 
-  top: 84px;
+  top: 86px;
   right: 3px;
 
   width: 9px;
@@ -703,7 +812,7 @@
 .pipeline-stage-view-all {
   position: absolute;
 
-  left: 9px;
+  left: 10px;
   bottom: 0;
 
   width: 104px;
@@ -786,6 +895,16 @@
   }
 }
 
+
+.pipeline-run-cd-section {
+  width: 100%;
+  min-width: 0;
+}
+
+.pipeline-run-cd-heading {
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
 
 /* =========================================================
    STEP LOGS
@@ -948,3 +1067,701 @@
     display: none;
   }
 }
+
+/* =========================================================
+   SELECTED STAGE
+========================================================= */
+
+.pipeline-stage-card {
+  cursor: pointer;
+}
+
+.pipeline-stage-card:focus-visible {
+  outline: 2px solid #8cc9a6;
+  outline-offset: 2px;
+}
+
+.pipeline-stage-card-selected {
+  background: #f1fbf5;
+  border-color: #a9dfbd;
+  box-shadow: 0 0 0 1px rgba(42, 177, 99, 0.08);
+}
+
+.pipeline-stage-card-selected .pipeline-stage-header {
+  border-bottom-color: #d9eee0;
+}
+
+
+/* =========================================================
+   STAGE DETAIL TOOLBAR
+========================================================= */
+
+.pipeline-stage-detail-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 10px;
+}
+
+.pipeline-stage-detail-toolbar button {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d6e0ea;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #405169;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pipeline-stage-detail-toolbar button:hover {
+  background: #f5f8fb;
+}
+
+.pipeline-stage-detail-toolbar span {
+  color: #7a8798;
+  font-size: 10px;
+}
+
+
+/* =========================================================
+   STAGE DETAIL PAGE
+========================================================= */
+
+.pipeline-stage-details {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.pipeline-stage-details-summary,
+.pipeline-stage-details-content {
+  min-width: 0;
+  border: 1px solid #dce4ed;
+  border-radius: 9px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.pipeline-stage-details-summary {
+  padding: 18px 18px 16px;
+}
+
+.stage-details-summary-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.stage-details-main-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #f3f7fb;
+}
+
+.stage-details-main-icon.passed {
+  color: #0eaa59;
+  background: #edfff4;
+}
+
+.stage-details-main-icon.running {
+  color: #2879ff;
+  background: #edf4ff;
+}
+
+.stage-details-main-icon.failed {
+  color: #ef3f3f;
+  background: #fff0f0;
+}
+
+.stage-details-main-icon.pending {
+  color: #8998aa;
+  background: #f3f6f9;
+}
+
+.stage-details-title-block {
+  min-width: 0;
+  flex: 1;
+}
+
+.stage-details-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-details-title-row h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #172033;
+}
+
+.stage-details-count {
+  font-size: 11px;
+  color: #526174;
+}
+
+.stage-details-title-block p {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: #78879a;
+}
+
+.stage-details-status {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 0 10px;
+  border: 1px solid;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.stage-details-status strong {
+  margin-left: auto;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  color: #182236;
+}
+
+.stage-details-status.passed {
+  border-color: #12bd64;
+  background: #f4fff8;
+  color: #0a9c4e;
+}
+
+.stage-details-status.running {
+  border-color: #2879ff;
+  background: #f4f8ff;
+  color: #1e6fe4;
+}
+
+.stage-details-status.failed {
+  border-color: #ff4b4b;
+  background: #fff3f3;
+  color: #ef3f3f;
+}
+
+.stage-details-status.pending {
+  border-color: #afbed0;
+  background: #f5f8fc;
+  color: #8da2ba;
+}
+
+.stage-details-step-list {
+  margin-top: 12px;
+}
+
+.stage-details-step {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid #f0f3f7;
+  font-size: 10px;
+}
+
+.stage-details-step:last-child {
+  border-bottom: 0;
+}
+
+.stage-details-step-icon {
+  width: 16px;
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c6d0dc;
+}
+
+.stage-details-step-name {
+  min-width: 0;
+  flex: 1;
+  color: #405169;
+}
+
+.stage-details-step-running {
+  color: #2879ff;
+  font-weight: 600;
+}
+
+.stage-details-step-failed {
+  color: #ef3f3f;
+  font-weight: 600;
+}
+
+.stage-details-step-duration {
+  flex-shrink: 0;
+  color: #8290a2;
+  font-size: 9px;
+}
+
+
+/* =========================================================
+   RIGHT DETAIL CONTENT
+========================================================= */
+
+.pipeline-stage-details-content {
+  min-height: 410px;
+  overflow: hidden;
+}
+
+.stage-details-tabs-row {
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 15px;
+  border-bottom: 1px solid #e5ebf1;
+}
+
+.stage-details-tabs {
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.stage-details-tabs button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #58677a;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.stage-details-tabs button.active {
+  color: #2879ff;
+  font-weight: 600;
+}
+
+.stage-details-tabs button.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: #2879ff;
+}
+
+.stage-details-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-details-actions button {
+  height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid #d6e0ea;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #526174;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stage-details-actions button:hover {
+  background: #f5f8fb;
+}
+
+.stage-details-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 13px 15px 10px;
+}
+
+.stage-details-search {
+  width: 175px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid #d9e2ec;
+  border-radius: 5px;
+  color: #8a98aa;
+}
+
+.stage-details-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 9px;
+  color: #526174;
+}
+
+.stage-details-search input::placeholder {
+  color: #9aa8b9;
+}
+
+.stage-details-filter-row select {
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid #d9e2ec;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #66768a;
+  font-size: 9px;
+  outline: 0;
+}
+
+.stage-details-log-table {
+  margin: 0 15px 15px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #0b1220;
+  color: #d7dfeb;
+}
+
+.stage-log-table-head,
+.stage-log-table-row {
+  display: grid;
+  grid-template-columns: 28px 105px 55px 100px 170px minmax(180px, 1fr);
+  align-items: center;
+  min-width: 700px;
+}
+
+.stage-log-table-head {
+  min-height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid #263247;
+  color: #8290a4;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.stage-log-table-row {
+  min-height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(46, 60, 80, 0.45);
+  color: #b9c5d4;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 8px;
+}
+
+.stage-log-table-row:last-child {
+  border-bottom: 0;
+}
+
+.stage-log-info {
+  color: #20cf8b;
+  font-weight: 700;
+}
+
+.stage-log-table-row:nth-child(odd) .stage-log-info {
+  color: #4aa4ff;
+}
+
+.stage-details-resource-panel {
+  margin: 0 15px 15px;
+  padding: 16px;
+  border: 1px solid #e1e8ef;
+  border-radius: 7px;
+  background: #fbfcfe;
+}
+
+.stage-details-resource-panel h3 {
+  margin: 0 0 12px;
+  color: #172033;
+  font-size: 12px;
+}
+
+.stage-resource-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stage-resource-item {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #e0e7ee;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #526174;
+  font-size: 10px;
+}
+
+.stage-resource-item span {
+  flex: 1;
+}
+
+.stage-resource-item button {
+  width: 25px;
+  height: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: #eef4fb;
+  color: #2879ff;
+  cursor: pointer;
+}
+
+.stage-report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stage-report-grid > div {
+  padding: 11px;
+  border: 1px solid #e0e7ee;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+.stage-report-grid span,
+.stage-environment-grid span {
+  display: block;
+  margin-bottom: 5px;
+  color: #8795a7;
+  font-size: 9px;
+}
+
+.stage-report-grid strong,
+.stage-environment-grid strong {
+  color: #253247;
+  font-size: 11px;
+}
+
+.stage-report-summary {
+  margin: 12px 0 0;
+  padding: 11px;
+  border-radius: 5px;
+  background: #f4f7fa;
+  color: #526174;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.stage-environment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.stage-environment-grid > div {
+  padding: 11px;
+  border: 1px solid #e0e7ee;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+
+/* =========================================================
+   DETAIL RESPONSIVE
+========================================================= */
+
+@media (max-width: 1050px) {
+  .pipeline-stage-details {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-details-actions {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .stage-details-tabs-row {
+    overflow-x: auto;
+  }
+
+  .stage-details-filter-row {
+    flex-wrap: wrap;
+  }
+
+  .stage-details-search {
+    width: 100%;
+  }
+
+  .stage-report-grid,
+  .stage-environment-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================================
+   COMPACT STAGE NAVIGATION - STAGE DETAILS VIEW
+   Only the selected-stage navigation uses these dimensions.
+   The main Runs page keeps the existing full-size cards.
+========================================================= */
+
+.pipeline-run-stages-scroll-compact {
+  padding-top: 38px;
+  padding-bottom: 12px;
+}
+
+.pipeline-stage-wrapper-compact {
+  width: 198px;
+  min-width: 198px;
+  height: 76px;
+}
+
+.pipeline-stage-card-compact {
+  width: 160px;
+  height: 64px;
+  border-radius: 6px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-status-circle {
+  top: -34px;
+  right: 7px;
+  width: 30px;
+  height: 30px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-status-image {
+  width: 30px;
+  height: 30px;
+}
+
+.pipeline-stage-card-compact .pipeline-running-stage-icon {
+  width: 30px;
+  height: 30px;
+  border-width: 1px;
+}
+
+.pipeline-stage-card-compact .pipeline-failed-stage-icon,
+.pipeline-stage-card-compact .pipeline-stage-pending-icon {
+  width: 30px;
+  height: 30px;
+  border-width: 1px;
+}
+
+.pipeline-stage-card-compact .pipeline-failed-heart {
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+}
+
+.pipeline-stage-card-compact .pipeline-failed-crack {
+  height: 13px;
+  top: 9px;
+  left: 15px;
+  width: 1.5px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-pending-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-header {
+  height: 31px;
+  padding: 0 9px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-name {
+  gap: 5px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-name svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-name strong {
+  font-size: 9px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-count {
+  font-size: 8px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-summary {
+  height: 32px;
+  padding: 0 9px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-status {
+  padding: 3px 5px;
+  font-size: 8px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-duration {
+  gap: 2px;
+  font-size: 8px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-duration svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* Do not show step rows or View all in the compact stage navigator. */
+.pipeline-stage-card-compact .pipeline-stage-steps {
+  display: none;
+}
+
+.pipeline-stage-wrapper-compact .pipeline-stage-view-all {
+  display: none;
+}
+
+/* Center the arrow vertically against the small cards. */
+.pipeline-stage-wrapper-compact .pipeline-stage-flow-arrow {
+  top: 0;
+  left: 160px;
+  width: 38px;
+  height: 64px;
+}
+
+.pipeline-stage-wrapper-compact .pipeline-stage-flow-arrow::before {
+  top: 31px;
+  left: 0;
+  width: 29px;
+  height: 1.2px;
+}
+
+.pipeline-stage-wrapper-compact .pipeline-stage-flow-arrow::after {
+  top: 26px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-width: 1.2px;
+}
+
+.pipeline-stage-card-compact .running-stage-dot {
+  width: 3px;
+  height: 3px;
+}
+
+.pipeline-stage-card-compact .running-stage-dot-1 { left: 50%; top: 11%; }
+.pipeline-stage-card-compact .running-stage-dot-2 { left: 78%; top: 22%; }
+.pipeline-stage-card-compact .running-stage-dot-3 { left: 89%; top: 50%; }
+.pipeline-stage-card-compact .running-stage-dot-4 { left: 78%; top: 78%; }
+.pipeline-stage-card-compact .running-stage-dot-5 { left: 50%; top: 89%; }
+.pipeline-stage-card-compact .running-stage-dot-6 { left: 22%; top: 78%; }
+.pipeline-stage-card-compact .running-stage-dot-7 { left: 11%; top: 50%; }
+.pipeline-stage-card-compact .running-stage-dot-8 { left: 22%; top: 22%; }

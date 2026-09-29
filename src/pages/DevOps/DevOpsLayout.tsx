@@ -1,11 +1,11 @@
 import {
   Bell,
+  Box,
   ChevronDown,
-  CircleUserRound,
   HelpCircle,
-  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
-  Settings,
   UsersRound,
   Workflow,
 } from "lucide-react";
@@ -15,11 +15,15 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 
 import { useState } from "react";
 
-import nexaLogo from "../../assets/logo/nexalogo.png";
+import nexaLogo from "../../assets/logo/nexalogo.svg";
+import userIcon from "../../assets/logo/1.png";
+import settingsIcon from "../../assets/logo/2.png";
+import accountIcon from "../../assets/logo/3.png";
 
 import "./DevOps.css";
 
@@ -27,9 +31,14 @@ const DevOpsLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { projectId } = useParams();
+  const [searchParams] = useSearchParams();
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
-    useState(false);
+    useState(true);
+
+  /* =========================================================
+     PROJECT NAME
+  ========================================================= */
 
   const getProjectName = () => {
     if (!projectId) {
@@ -45,7 +54,10 @@ const DevOpsLayout = () => {
         const projects = JSON.parse(storedProjects);
 
         const project = projects.find(
-          (item: { id: number | string; name: string }) =>
+          (item: {
+            id: number | string;
+            name: string;
+          }) =>
             String(item.id) === String(projectId)
         );
 
@@ -68,15 +80,28 @@ const DevOpsLayout = () => {
       "persona-ai": "Persona AI",
     };
 
-    return projectNames[projectId] || "BI Platform project";
+    return (
+      projectNames[projectId] ||
+      "BI Platform project"
+    );
   };
 
+  /* =========================================================
+     PAGE TITLE
+  ========================================================= */
+
   const getPageTitle = () => {
-    if (location.pathname === "/devops/new-project") {
+    if (
+      location.pathname ===
+      "/devops/new-project"
+    ) {
       return "Creating New Project";
     }
 
-    if (location.pathname === "/devops/projects") {
+    if (
+      location.pathname ===
+      "/devops/projects"
+    ) {
       return "Projects";
     }
 
@@ -95,56 +120,134 @@ const DevOpsLayout = () => {
   const isAddPipelinePage =
     location.pathname.includes("/add-pipeline");
 
+  const isConfigurationPage =
+    location.pathname.includes("/configure");
+
+  const configurationMode =
+    searchParams.get("mode") || "ci";
+
   const projectName = getProjectName();
+
+  /* =========================================================
+     CONFIGURATION PAGE TITLE
+  ========================================================= */
+
+  const configurationTitle =
+    configurationMode === "cd"
+      ? "CD Configuration"
+      : "CI Configuration";
+
+  /* =========================================================
+     BREADCRUMB
+  ========================================================= */
+
+  const renderBreadcrumb = () => {
+    if (isConfigurationPage) {
+      return (
+        <>
+          <span>
+            Account: rajesh1357
+          </span>
+
+          <span className="account-breadcrumb-separator">
+            &gt;
+          </span>
+
+          <span>
+            {projectName || "BI Platform project"}
+          </span>
+
+          <span className="account-breadcrumb-separator">
+            &gt;
+          </span>
+
+          <strong>
+            {configurationTitle}
+          </strong>
+        </>
+      );
+    }
+
+    if (isAddPipelinePage) {
+      return (
+        <>
+          <span>
+            Account: rajesh1357
+          </span>
+
+          <span className="account-breadcrumb-separator">
+            &gt;
+          </span>
+
+          <span>
+            {projectName}
+          </span>
+
+          <span className="account-breadcrumb-separator">
+            &gt;
+          </span>
+
+          <strong>
+            {pageTitle}
+          </strong>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <span>
+          Account: rajesh1357
+        </span>
+
+        {pageTitle && (
+          <>
+            <span className="account-breadcrumb-separator">
+              &gt;
+            </span>
+
+            <strong>
+              {pageTitle}
+            </strong>
+          </>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className="devops-page">
-      {/* TOP HEADER */}
+
+      {/* =====================================================
+          TOP HEADER
+      ===================================================== */}
+
       <header className="devops-header">
+
         <div className="header-left">
 
-          {/* SIDEBAR TOGGLE */}
-          <button
-            type="button"
-            className="sidebar-menu-button"
-            aria-label={
-              isSidebarCollapsed
-                ? "Expand sidebar"
-                : "Collapse sidebar"
-            }
-            title={
-              isSidebarCollapsed
-                ? "Expand sidebar"
-                : "Collapse sidebar"
-            }
-            onClick={() =>
-              setIsSidebarCollapsed(
-                (previousState) => !previousState
-              )
-            }
-          >
-            <Menu
-              size={22}
-              strokeWidth={1.8}
-            />
-          </button>
+          {/* NEXA LOGO */}
 
-          <img
-            src={nexaLogo}
-            alt="Nexa"
-            className="devops-logo"
-          />
+          <div className="devops-logo-wrapper">
+            <img
+              src={nexaLogo}
+              alt="Nexa"
+              className="devops-logo"
+            />
+          </div>
 
           <div className="header-divider" />
+
+          {/* WORKSPACE / ACCOUNT SELECTOR */}
 
           <button
             type="button"
             className="workspace-selector"
           >
-            <CircleUserRound
-              size={17}
-              strokeWidth={1.8}
-              className="workspace-user-icon"
+            <img
+              src={userIcon}
+              alt="User"
+              className="workspace-user-image"
             />
 
             <span className="workspace-email">
@@ -161,39 +264,83 @@ const DevOpsLayout = () => {
               className="workspace-chevron"
             />
           </button>
+
+          {/* PROJECT SELECTOR */}
+
+          {projectId && (
+            <>
+              <div className="header-divider project-header-divider" />
+
+              <button
+                type="button"
+                className="project-selector"
+              >
+                <Box
+                  size={18}
+                  strokeWidth={2}
+                  className="project-icon"
+                />
+
+                <span className="project-name">
+                  {projectName}
+                </span>
+
+                <ChevronDown
+                  size={17}
+                  strokeWidth={2}
+                  className="project-chevron"
+                />
+              </button>
+            </>
+          )}
         </div>
 
+        {/* RIGHT HEADER ACTIONS */}
+
         <div className="header-actions">
+
+          {/* SETTINGS */}
+
           <button
             type="button"
-            className="header-icon-button settings-button"
+            className="header-image-button settings-button"
             aria-label="Settings"
           >
-            <Settings
-              size={29}
-              strokeWidth={1.7}
+            <img
+              src={settingsIcon}
+              alt="Settings"
+              className="header-settings-image"
             />
 
             <span className="notification-dot" />
           </button>
 
+          {/* ACCOUNT */}
+
           <button
             type="button"
-            className="header-icon-button profile-button"
-            aria-label="Profile"
+            className="header-image-button profile-button"
+            aria-label="Account"
           >
-            <CircleUserRound
-              size={32}
-              strokeWidth={1.6}
+            <img
+              src={accountIcon}
+              alt="Account"
+              className="header-account-image"
             />
           </button>
         </div>
       </header>
 
-      {/* BODY */}
+      {/* =====================================================
+          BODY
+      ===================================================== */}
+
       <div className="devops-body">
 
-        {/* SIDEBAR */}
+        {/* ===================================================
+            SIDEBAR
+        =================================================== */}
+
         <aside
           className={`devops-sidebar ${
             isSidebarCollapsed
@@ -203,7 +350,31 @@ const DevOpsLayout = () => {
         >
           <nav className="sidebar-navigation">
 
-            {/* New Project */}
+            {/* SIDEBAR COLLAPSE */}
+            <div className="sidebar-collapse-row">
+              <button
+                type="button"
+                className="sidebar-collapse-button"
+                onClick={() =>
+                  setIsSidebarCollapsed((previousState) => !previousState)
+                }
+                aria-label={
+                  isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                }
+                title={
+                  isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                }
+              >
+                {isSidebarCollapsed ? (
+                  <PanelLeftOpen size={19} strokeWidth={1.8} />
+                ) : (
+                  <PanelLeftClose size={19} strokeWidth={1.8} />
+                )}
+              </button>
+            </div>
+
+            {/* NEW PROJECT */}
+
             <button
               type="button"
               className={`sidebar-item ${
@@ -213,7 +384,9 @@ const DevOpsLayout = () => {
                   : ""
               }`}
               onClick={() =>
-                navigate("/devops/new-project")
+                navigate(
+                  "/devops/new-project"
+                )
               }
               title={
                 isSidebarCollapsed
@@ -233,7 +406,8 @@ const DevOpsLayout = () => {
               )}
             </button>
 
-            {/* Projects */}
+            {/* PROJECTS */}
+
             <button
               type="button"
               className={`sidebar-item ${
@@ -243,7 +417,9 @@ const DevOpsLayout = () => {
                   : ""
               }`}
               onClick={() =>
-                navigate("/devops/projects")
+                navigate(
+                  "/devops/projects"
+                )
               }
               title={
                 isSidebarCollapsed
@@ -263,7 +439,8 @@ const DevOpsLayout = () => {
               )}
             </button>
 
-            {/* People */}
+            {/* PEOPLE */}
+
             <button
               type="button"
               className="sidebar-item"
@@ -287,7 +464,8 @@ const DevOpsLayout = () => {
 
             <div className="sidebar-divider" />
 
-            {/* Alerts */}
+            {/* ALERTS */}
+
             <button
               type="button"
               className="sidebar-item alerts-item"
@@ -321,7 +499,8 @@ const DevOpsLayout = () => {
               )}
             </button>
 
-            {/* Help */}
+            {/* HELP */}
+
             <button
               type="button"
               className="sidebar-item"
@@ -345,49 +524,24 @@ const DevOpsLayout = () => {
           </nav>
         </aside>
 
-        {/* MAIN AREA */}
+        {/* ===================================================
+            MAIN AREA
+        =================================================== */}
+
         <main className="devops-main">
+
+          {/* SECOND ROW / BREADCRUMB */}
+
           <div className="account-bar">
-            <span>
-              Account: rajesh1357
-            </span>
-
-            {isAddPipelinePage ? (
-              <>
-                <span className="account-breadcrumb-separator">
-                  &gt;
-                </span>
-
-                <span>
-                  {projectName}
-                </span>
-
-                <span className="account-breadcrumb-separator">
-                  &gt;
-                </span>
-
-                <strong>
-                  {pageTitle}
-                </strong>
-              </>
-            ) : (
-              pageTitle && (
-                <>
-                  <span className="account-breadcrumb-separator">
-                    &gt;
-                  </span>
-
-                  <strong>
-                    {pageTitle}
-                  </strong>
-                </>
-              )
-            )}
+            {renderBreadcrumb()}
           </div>
+
+          {/* PAGE CONTENT */}
 
           <div className="devops-page-content">
             <Outlet />
           </div>
+
         </main>
       </div>
     </div>

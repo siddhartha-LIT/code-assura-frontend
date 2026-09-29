@@ -2,10 +2,8 @@
   width: 100%;
   height: 100vh;
   overflow: hidden;
-
   font-family: Inter, Arial, sans-serif;
   color: #172033;
-
   background:
     radial-gradient(
       circle at 72% 48%,
@@ -24,20 +22,18 @@
     #f9fbfc;
 }
 
-
 /* ================= HEADER ================= */
 
 .pipeline-run-header {
   height: 68px;
   width: 100%;
-
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   padding: 0 24px;
-
   border-bottom: 1px solid rgba(216, 224, 234, 0.7);
+  background: #ffffff;
+  box-sizing: border-box;
 }
 
 .pipeline-run-header-left,
@@ -47,117 +43,359 @@
 }
 
 .pipeline-run-header-left {
-  gap: 28px;
+  gap: 16px;
+  min-width: 0;
 }
 
 .pipeline-run-header-right {
-  gap: 22px;
+  gap: 18px;
+  flex-shrink: 0;
 }
 
+/* ================= LOGO ================= */
 
-/* Logo */
+.pipeline-run-logo {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
 
 .pipeline-run-logo img {
-  width: 96px;
+  width: 38px;
   height: auto;
   display: block;
+  object-fit: contain;
 }
 
+/* ================= HEADER DIVIDERS ================= */
 
-/* Workspace */
+.pipeline-run-header-divider {
+  width: 1px;
+  height: 22px;
+  flex-shrink: 0;
+  background: #d9e0e8;
+}
 
-.pipeline-run-workspace {
+.pipeline-run-project-divider {
+  margin-left: 1px;
+}
+
+/* ================= ACCOUNT / OWNER SELECTOR ================= */
+
+.pipeline-run-account-selector {
+  height: 38px;
+  min-width: 262px;
   display: flex;
   align-items: center;
-  gap: 8px;
-
-  font-size: 14px;
-  color: #374151;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid #dce3eb;
+  border-radius: 19px;
+  background: #ffffff;
+  color: #172033;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
 }
+
+.pipeline-run-account-selector:hover,
+.pipeline-run-project-selector:hover {
+  border-color: #cbd5e1;
+  background: #fbfdff;
+}
+
+/* User image */
+
+.pipeline-run-account-icon {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Email */
+
+.pipeline-run-account-email {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Owner badge */
 
 .pipeline-run-owner-badge {
-  padding: 4px 8px;
-
-  border-radius: 5px;
-
-  font-size: 11px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1;
   font-weight: 600;
-
-  background: #eef2f7;
+  background: #eaf0f7;
   color: #526174;
+  white-space: nowrap;
 }
 
+.pipeline-run-account-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+}
 
-/* Project */
+/* ================= PROJECT / PLATFORM SELECTOR ================= */
 
 .pipeline-run-project-selector {
+  height: 38px;
+  min-width: 205px;
   display: flex;
   align-items: center;
-  gap: 7px;
-
-  padding: 8px 11px;
-
-  font-size: 14px;
-  font-weight: 500;
-
+  gap: 9px;
+  padding: 0 12px;
   border: 1px solid #dce3eb;
-  border-radius: 7px;
-
-  background: rgba(255, 255, 255, 0.72);
+  border-radius: 19px;
+  background: #ffffff;
+  color: #172033;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
 }
 
+.pipeline-run-project-selector span {
+  flex: 1;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-/* Header settings */
+.pipeline-run-project-icon {
+  color: #22b86a;
+  flex-shrink: 0;
+}
+
+/* ================= HEADER SETTINGS ================= */
+
+.pipeline-run-header-icon,
+.pipeline-run-profile-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #172033;
+  padding: 0;
+  cursor: pointer;
+}
 
 .pipeline-run-header-icon {
-  position: relative;
-
-  display: flex;
-  align-items: center;
+  width: 32px;
+  height: 32px;
 }
+
+.pipeline-run-profile-button {
+  width: 34px;
+  height: 34px;
+}
+
+/* Settings image */
+
+.pipeline-run-settings-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+  object-fit: contain;
+}
+
+/* Account/profile image */
+
+.pipeline-run-profile-icon {
+  width: 28px;
+  height: 28px;
+  display: block;
+  object-fit: contain;
+}
+
+/* Red notification dot */
 
 .settings-dot {
   position: absolute;
-
   width: 6px;
   height: 6px;
-
-  top: -1px;
-  right: -1px;
-
+  top: 1px;
+  right: 1px;
   border-radius: 50%;
   background: #ef4444;
 }
 
+/* ========================================================= */
+/* SECOND HEADER / BREADCRUMB ROW */
+/* ========================================================= */
+
+.pipeline-run-subheader {
+  height: 42px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(216, 224, 234, 0.75);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Home icon section */
+
+.pipeline-run-subheader-home {
+  width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #172033;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.pipeline-run-subheader-home:hover {
+  background: #f2f6fa;
+}
+
+/* Vertical divider after Home */
+
+.pipeline-run-subheader-divider {
+  width: 1px;
+  height: 18px;
+  background: #d9e0e8;
+  flex-shrink: 0;
+}
+
+/* Breadcrumb */
+
+.pipeline-run-subheader-breadcrumb {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  min-width: 0;
+  font-size: 10px;
+  color: #526174;
+  white-space: nowrap;
+}
+
+.pipeline-run-subheader-breadcrumb svg {
+  color: #94a0af;
+  flex-shrink: 0;
+}
+
+.pipeline-run-subheader-breadcrumb strong {
+  color: #0758d4;
+  font-weight: 600;
+}
+
+.pipeline-run-subheader-pipeline {
+  color: #273449;
+  font-weight: 600;
+}
+
+/* Right-side actions */
+
+.pipeline-run-subheader-actions {
+  margin-left: auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 12px;
+  flex-shrink: 0;
+}
+
+.pipeline-run-updated {
+  font-size: 10px;
+  color: #6f7c8e;
+  white-space: nowrap;
+}
+
+/* Refresh */
+
+.pipeline-run-refresh-button {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #dce3eb;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #354052;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pipeline-run-refresh-button:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+/* Run Pipeline */
+
+.pipeline-run-run-button {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  border: 1px solid #2563eb;
+  border-radius: 5px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pipeline-run-run-button:hover {
+  background: #1d4ed8;
+}
 
 /* ================= BODY ================= */
 
 .pipeline-run-body {
   display: flex;
-
-  height: calc(100vh - 68px);
+  height: calc(100vh - 110px);
+  min-height: 0;
 }
-
 
 /* ================= SIDEBAR ================= */
 
 .pipeline-run-sidebar {
+  position: relative;
   width: 280px;
-  flex-shrink: 0;
-
+  flex: 0 0 280px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-
   border-right: 1px solid rgba(216, 224, 234, 0.75);
+  background: rgba(255, 255, 255, 0.45);
+  transition:
+    width 0.25s ease,
+    flex-basis 0.25s ease;
 }
 
+.pipeline-run-sidebar-collapsed {
+  width: 72px;
+  flex-basis: 72px;
+}
 
 .pipeline-run-sidebar-nav {
+  flex: 1;
   padding: 16px 12px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
-
 
 .pipeline-run-sidebar-section {
   display: flex;
@@ -165,24 +403,16 @@
   gap: 3px;
 }
 
-
 .pipeline-run-sidebar-item {
   min-height: 42px;
-
   display: flex;
   align-items: center;
-
   gap: 12px;
-
   padding: 0 13px;
-
   border-radius: 7px;
-
   font-size: 14px;
   color: #526174;
-
   cursor: pointer;
-
   transition:
     background 0.15s ease,
     color 0.15s ease;
@@ -198,81 +428,58 @@
   font-weight: 600;
 }
 
-
-/* Alert count */
+/* ================= ALERT COUNT ================= */
 
 .pipeline-run-alert-count {
   margin-left: auto;
-
   min-width: 25px;
   height: 22px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   padding: 0 6px;
-
   border-radius: 12px;
-
   font-size: 11px;
   font-weight: 600;
-
   background: #fee2e2;
   color: #dc2626;
 }
 
-
-/* Divider */
+/* ================= DIVIDER ================= */
 
 .pipeline-run-divider {
   height: 1px;
-
   margin: 13px 8px;
-
   background: rgba(215, 222, 231, 0.75);
 }
-
 
 /* ================= USER ================= */
 
 .pipeline-run-sidebar-user {
   display: flex;
   align-items: center;
-
   gap: 10px;
-
   padding: 15px 17px;
-
   border-top: 1px solid rgba(216, 224, 234, 0.75);
 }
-
 
 .pipeline-run-user-avatar {
   width: 34px;
   height: 34px;
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   border-radius: 50%;
-
   background: #e6edf5;
-
   color: #455468;
-
   font-size: 13px;
   font-weight: 700;
 }
 
-
 .pipeline-run-user-info {
   flex: 1;
-
   display: flex;
   flex-direction: column;
-
   gap: 2px;
 }
 
@@ -287,50 +494,108 @@
 }
 
 
+/* ================= SIDEBAR COLLAPSE BUTTON ================= */
+
+.pipeline-run-sidebar-collapse-row {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+
+.pipeline-run-sidebar-collapse-button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+
+  background: #eff6ff;
+  color: #2563eb;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pipeline-run-sidebar-collapse-button:hover {
+  background: #eef3f7;
+  border-color: #dce4eb;
+  color: #172033;
+}
+
+/* ================= COLLAPSED SIDEBAR ================= */
+
+.pipeline-run-sidebar-collapsed .pipeline-run-sidebar-nav {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-sidebar-collapse-row {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-sidebar-item {
+  justify-content: center;
+  gap: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-sidebar-item span:not(
+    .pipeline-run-alert-count
+  ) {
+  display: none;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-alert-item {
+  position: relative;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-alert-count {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 20px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.pipeline-run-sidebar-collapsed .pipeline-run-divider {
+  margin-left: 2px;
+  margin-right: 2px;
+}
+
 /* ================= MAIN ================= */
 
 .pipeline-run-main {
   flex: 1;
   min-width: 0;
   min-height: 0;
-
   display: flex;
   flex-direction: column;
-
   overflow: hidden;
 }
 
-
-.pipeline-run-breadcrumb {
-  height: 46px;
-  flex-shrink: 0;
-
-  display: flex;
-  align-items: center;
-
-  gap: 9px;
-
-  padding: 0 24px;
-
-  border-bottom: 1px solid rgba(224, 230, 237, 0.6);
-
-  font-size: 13px;
-  color: #778396;
-}
-
-.pipeline-run-breadcrumb strong {
-  color: #354052;
-  font-weight: 600;
-}
-
+/* ================= CONTENT ================= */
 
 .pipeline-run-content {
   flex: 1;
   min-height: 0;
-
   overflow-x: hidden;
   overflow-y: auto;
-
   scrollbar-width: thin;
   scrollbar-color: #c4cfdb transparent;
 }
@@ -348,15 +613,64 @@
   border-radius: 20px;
 }
 
-
 /* ================= RESPONSIVE ================= */
+
+@media (max-width: 1100px) {
+  .pipeline-run-account-selector {
+    min-width: 235px;
+  }
+
+  .pipeline-run-project-selector {
+    min-width: 180px;
+  }
+
+  .pipeline-run-header-left {
+    gap: 12px;
+  }
+
+  .pipeline-run-header-right {
+    gap: 13px;
+  }
+
+  .pipeline-run-subheader-breadcrumb {
+    gap: 5px;
+  }
+}
 
 @media (max-width: 900px) {
   .pipeline-run-sidebar {
     width: 230px;
+    flex-basis: 230px;
   }
 
-  .pipeline-run-workspace {
+  .pipeline-run-sidebar-collapsed {
+    width: 72px;
+    flex-basis: 72px;
+  }
+
+  .pipeline-run-account-email {
+    display: none;
+  }
+
+  .pipeline-run-account-selector {
+    min-width: 118px;
+  }
+
+  .pipeline-run-project-selector {
+    min-width: 170px;
+  }
+
+  .pipeline-run-subheader-breadcrumb {
+    overflow: hidden;
+  }
+
+  .pipeline-run-subheader-breadcrumb span,
+  .pipeline-run-subheader-breadcrumb strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pipeline-run-updated {
     display: none;
   }
 }
@@ -364,6 +678,12 @@
 @media (max-width: 700px) {
   .pipeline-run-sidebar {
     width: 70px;
+    flex-basis: 70px;
+  }
+
+  .pipeline-run-sidebar-collapsed {
+    width: 58px;
+    flex-basis: 58px;
   }
 
   .pipeline-run-sidebar-item span,
@@ -384,4 +704,183 @@
   .pipeline-run-header {
     padding: 0 14px;
   }
+
+  .pipeline-run-logo img {
+    width: 32px;
+  }
+
+  .pipeline-run-header-divider {
+    display: none;
+  }
+
+  .pipeline-run-account-selector {
+    min-width: 42px;
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pipeline-run-owner-badge,
+  .pipeline-run-account-chevron {
+    display: none;
+  }
+
+  .pipeline-run-project-selector {
+    min-width: 44px;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pipeline-run-project-selector span,
+  .pipeline-run-project-selector svg:last-child {
+    display: none;
+  }
+
+  .pipeline-run-project-icon {
+    margin: 0;
+  }
+
+  /* Second row */
+
+  .pipeline-run-subheader {
+    height: 42px;
+  }
+
+  .pipeline-run-subheader-home {
+    width: 38px;
+  }
+
+  .pipeline-run-subheader-breadcrumb {
+    padding: 0 8px;
+    font-size: 9px;
+    gap: 4px;
+  }
+
+  .pipeline-run-subheader-breadcrumb span:nth-of-type(2),
+  .pipeline-run-subheader-pipeline {
+    display: none;
+  }
+
+  .pipeline-run-subheader-actions {
+    gap: 5px;
+    padding-right: 7px;
+  }
+
+  .pipeline-run-refresh-button {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pipeline-run-refresh-button span {
+    display: none;
+  }
+
+  .pipeline-run-run-button {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pipeline-run-run-button span {
+    display: none;
+  }
+}
+
+/* ================= PIPELINE DROPDOWN ================= */
+
+.pipeline-run-pipeline-dropdown {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pipeline-run-pipeline-dropdown-button {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: #273449;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pipeline-run-pipeline-dropdown-button:hover {
+  color: #0758d4;
+}
+
+.pipeline-run-pipeline-dropdown-button svg {
+  color: #7d8999;
+}
+
+/* Dropdown menu */
+
+.pipeline-run-pipeline-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 5px;
+  border: 1px solid #dce3eb;
+  border-radius: 7px;
+  background: #ffffff;
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+/* Dropdown option */
+
+.pipeline-run-pipeline-option {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #526174;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pipeline-run-pipeline-option:hover {
+  background: #f1f5f9;
+  color: #172033;
+}
+
+.pipeline-run-pipeline-option-active {
+  background: #eff6ff;
+  color: #0758d4;
+  font-weight: 600;
+}
+
+.pipeline-run-pipeline-check {
+  font-size: 12px;
+  color: #2563eb;
+}
+
+/* CD Configure navigation link */
+
+.pipeline-run-cd-configure-link {
+  width: 100%;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.pipeline-run-cd-configure-link:hover {
+  text-decoration: none;
 }

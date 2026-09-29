@@ -2,9 +2,8 @@ import {
   BrowserRouter,
   Routes,
   Route,
+  Navigate,
 } from "react-router-dom";
-
-import Nexa from "./pages/Nexa/Nexa";
 
 import DevOpsLayout from "./pages/DevOps/DevOpsLayout";
 import DevOps from "./pages/DevOps/DevOps";
@@ -26,12 +25,9 @@ function App() {
     <BrowserRouter>
       <Routes>
 
-        {/* =================================================
-            NEXA AUTHENTICATION
-        ================================================= */}
         <Route
           path="/"
-          element={<Nexa />}
+          element={<Navigate to="/devops" replace />}
         />
 
         {/* =================================================
