@@ -1638,6 +1638,7 @@ const PipelineConfiguration = () => {
 
   const configurationMode =
     searchParams.get("mode") || "ci";
+  const isCdFlowEnabled = false;
 
   const [currentStep, setCurrentStep] =
     useState<PipelineStep>(1);
@@ -1707,9 +1708,7 @@ const PipelineConfiguration = () => {
     }
 
     if (currentStep === 3) {
-      navigate(
-        `/devops/projects/${projectId}/configure?mode=cd`
-      );
+      navigate("/devops/projects");
     }
   };
 
@@ -1762,7 +1761,7 @@ const PipelineConfiguration = () => {
     }, 1200);
   };
 
-  if (configurationMode === "cd") {
+  if (configurationMode === "cd" && isCdFlowEnabled) {
     return <CDConfiguration projectId={projectId} />;
   }
 
@@ -1782,18 +1781,20 @@ const PipelineConfiguration = () => {
           <span>CI Configure</span>
         </button>
 
-        <button
-          type="button"
-          className="pipeline-config-nav-item"
-          onClick={() =>
-            navigate(
-              `/devops/projects/${projectId ?? ""}/configure?mode=cd`
-            )
-          }
-        >
-          <Settings size={18} />
-          <span>CD Configure</span>
-        </button>
+        {isCdFlowEnabled && (
+          <button
+            type="button"
+            className="pipeline-config-nav-item"
+            onClick={() =>
+              navigate(
+                `/devops/projects/${projectId ?? ""}/configure?mode=cd`
+              )
+            }
+          >
+            <Settings size={18} />
+            <span>CD Configure</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -2686,7 +2687,7 @@ const PipelineConfiguration = () => {
           >
             <span>
               {currentStep === 3
-                ? "Save and Continue"
+                ? "Save and create CI pipeline"
                 : "Save and Next"}
             </span>
 

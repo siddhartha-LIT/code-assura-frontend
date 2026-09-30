@@ -385,10 +385,13 @@ const getStageReport = (stage: PipelineStage) => {
 const PipelineRun = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("logs");
+  const isCdFlowEnabled = false;
 
   const selectedStageId = searchParams.get("stage");
   const selectedStage = allStages.find(
-    (stage) => getStageId(stage) === selectedStageId,
+    (stage) =>
+      (isCdFlowEnabled || stages.includes(stage)) &&
+      getStageId(stage) === selectedStageId,
   );
 
   const selectedStageIsCd = selectedStage
@@ -864,7 +867,7 @@ const PipelineRun = () => {
             </div>
           </div>
 
-          {ciCompleted && (
+          {isCdFlowEnabled && ciCompleted && (
             <section className="pipeline-run-cd-section">
               <div className="pipeline-run-pipeline-heading pipeline-run-cd-heading">
                 <h2>Continuous delivery/deployment (CD)</h2>

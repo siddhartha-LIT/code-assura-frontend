@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import createPipelineIllustration from "../../assets/illustrations/create-pipeline.svg";
+import createPipelineIllustration from "../../../assets/illustrations/create-pipeline.svg";
 
 import "./CreatePipeline.css";
 

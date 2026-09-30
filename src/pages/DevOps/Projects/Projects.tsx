@@ -14,7 +14,7 @@ import {
 
 import { useNavigate } from "react-router-dom";
 
-import NewProject from "./NewProject";
+import NewProject from "../NewProject/NewProject";
 
 import "./Projects.css";
 

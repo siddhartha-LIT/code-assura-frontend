@@ -5,12 +5,12 @@ import {
   Navigate,
 } from "react-router-dom";
 
-import DevOpsLayout from "./pages/DevOps/DevOpsLayout";
-import DevOps from "./pages/DevOps/DevOps";
-import NewProject from "./pages/DevOps/NewProject";
-import Projects from "./pages/DevOps/Projects";
-import CreatePipeline from "./pages/DevOps/CreatePipeline";
-import AddPipeline from "./pages/DevOps/AddPipeline";
+import DevOpsLayout from "./pages/DevOps/DevOpsLayout/DevOpsLayout";
+import DevOps from "./pages/DevOps/DevOps/DevOps";
+import NewProject from "./pages/DevOps/NewProject/NewProject";
+import Projects from "./pages/DevOps/Projects/Projects";
+import CreatePipeline from "./pages/DevOps/CreatePipeline/CreatePipeline";
+import AddPipeline from "./pages/DevOps/AddPipeline/AddPipeline";
 
 import ProjectDetails from "./pages/DevOps/ProjectDetails/ProjectDetails";
 

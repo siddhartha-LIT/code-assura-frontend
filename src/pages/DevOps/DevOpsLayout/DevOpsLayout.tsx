@@ -20,12 +20,12 @@ import {
 
 import { useState } from "react";
 
-import nexaLogo from "../../assets/logo/nexalogo.svg";
-import userIcon from "../../assets/logo/1.png";
-import settingsIcon from "../../assets/logo/2.png";
-import accountIcon from "../../assets/logo/3.png";
+import nexaLogo from "../../../assets/logo/nexalogo.svg";
+import userIcon from "../../../assets/logo/1.png";
+import settingsIcon from "../../../assets/logo/2.png";
+import accountIcon from "../../../assets/logo/3.png";
 
-import "./DevOps.css";
+import "../DevOps/DevOps.css";
 
 const DevOpsLayout = () => {
   const navigate = useNavigate();

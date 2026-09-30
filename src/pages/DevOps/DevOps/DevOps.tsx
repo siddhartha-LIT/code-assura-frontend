@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import createFirstProject from "../../assets/illustrations/create-first-project.svg";
+import createFirstProject from "../../../assets/illustrations/create-first-project.svg";
 
 import "./DevOps.css";
 

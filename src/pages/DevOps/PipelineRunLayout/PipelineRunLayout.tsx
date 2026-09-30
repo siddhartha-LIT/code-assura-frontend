@@ -166,6 +166,7 @@ const projectPipelines: Record<string, Pipeline[]> = {
 const PipelineRunLayout = () => {
   const { projectId, runId } = useParams();
   const navigate = useNavigate();
+  const isCdFlowEnabled = false;
 
   const [isPipelineDropdownOpen, setIsPipelineDropdownOpen] =
     useState(false);
@@ -573,26 +574,30 @@ const PipelineRunLayout = () => {
 
             <div className="pipeline-run-divider" />
 
-            {/* CD Configure */}
-            <button
-              type="button"
-              className="pipeline-run-sidebar-item pipeline-run-cd-configure-link"
-              onClick={() => {
-                navigate(
-                  `/devops/projects/${projectId}/configure?mode=cd`
-                );
-              }}
-              title={
-                isSidebarCollapsed
-                  ? "CD Configure"
-                  : undefined
-              }
-            >
-              <Settings size={18} />
-              <span>CD Configure</span>
-            </button>
+            {isCdFlowEnabled && (
+              <>
+                {/* CD Configure */}
+                <button
+                  type="button"
+                  className="pipeline-run-sidebar-item pipeline-run-cd-configure-link"
+                  onClick={() => {
+                    navigate(
+                      `/devops/projects/${projectId}/configure?mode=cd`
+                    );
+                  }}
+                  title={
+                    isSidebarCollapsed
+                      ? "CD Configure"
+                      : undefined
+                  }
+                >
+                  <Settings size={18} />
+                  <span>CD Configure</span>
+                </button>
 
-            <div className="pipeline-run-divider" />
+                <div className="pipeline-run-divider" />
+              </>
+            )}
 
             {/* Account */}
             <div className="pipeline-run-sidebar-section">

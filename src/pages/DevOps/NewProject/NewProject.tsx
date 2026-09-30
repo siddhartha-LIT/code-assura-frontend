@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { createProject } from "../../../services/projects";
+
 import "./NewProject.css";
 
 interface Project {
-  id: number;
+  id: number | string;
   name: string;
   description: string;
 }
@@ -14,35 +16,47 @@ const NewProject = () => {
 
   const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!projectName.trim()) {
       return;
     }
 
-    const newProject: Project = {
-      id: Date.now(),
-      name: projectName.trim(),
-      description: description.trim(),
-    };
+    setIsSubmitting(true);
+    setErrorMessage("");
 
-    /*
-     * Store the project temporarily in localStorage.
-     * This is frontend-only for now.
-     * We can replace this with your API later.
-     */
-    const existingProjects = localStorage.getItem("devops-projects");
+    try {
+      const newProject = await createProject({
+        name: projectName.trim(),
+        description: description.trim(),
+      });
 
-    const projects: Project[] = existingProjects
-      ? JSON.parse(existingProjects)
-      : [];
+      try {
+        const existingProjects = localStorage.getItem("devops-projects");
+        const projects: Project[] = existingProjects
+          ? JSON.parse(existingProjects)
+          : [];
 
-    localStorage.setItem(
-      "devops-projects",
-      JSON.stringify([...projects, newProject])
-    );
+        localStorage.setItem(
+          "devops-projects",
+          JSON.stringify([...projects, newProject])
+        );
+      } catch {
+        // Project creation succeeded on the server; local persistence is best-effort.
+      }
 
-    navigate(`/devops/projects/${newProject.id}/configure`);
+      navigate("/devops/projects");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to create project. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -85,10 +99,19 @@ const NewProject = () => {
           type="button"
           className="new-project-create-button"
           onClick={handleCreate}
-          disabled={!projectName.trim()}
+          disabled={!projectName.trim() || isSubmitting}
         >
           Create
         </button>
+
+        {errorMessage && (
+          <p
+            role="alert"
+            style={{ color: "#b42318", fontSize: 13, margin: "8px 0 0" }}
+          >
+            {errorMessage}
+          </p>
+        )}
       </div>
     </div>
   );
