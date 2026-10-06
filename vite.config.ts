@@ -11,7 +11,7 @@ export default defineConfig({
 
     proxy: {
       '/api': {
-        target: 'http://192.168.200.27:8000',
+        target: 'http://192.168.200.198:8000',
         changeOrigin: true,
         secure: false,
       },
