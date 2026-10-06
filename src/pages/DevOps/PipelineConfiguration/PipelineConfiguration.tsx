@@ -25,12 +25,53 @@ import {
   TestTube2,
 } from "lucide-react";
 
-import { useState, type ReactNode } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+
+import { api } from "../../../api/client";
+import type {
+  ComponentLanguage,
+  ComponentFramework,
+  ComponentOptions,
+  ComponentType,
+  DatabaseType,
+  MigrationTool,
+} from "../../../api/types";
 
 import "./PipelineConfiguration.css";
 
 type PipelineStep = 1 | 2 | 3;
+
+const isTriggerStageEnabled = () => false;
+
+const Toggle = ({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) => (
+  <button
+    type="button"
+    onClick={() => onChange(!checked)}
+    aria-pressed={checked}
+    style={{
+      width: 38,
+      height: 22,
+      padding: 2,
+      border: "none",
+      borderRadius: 12,
+      background: checked ? "#367ff1" : "#cbd7e6",
+      cursor: "pointer",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: checked ? "flex-end" : "flex-start",
+      flexShrink: 0,
+    }}
+  >
+    <span style={{ width: 18, height: 18, borderRadius: "50%", background: "#ffffff", display: "block" }} />
+  </button>
+);
 
 const CDConfiguration = ({
   projectId,
@@ -946,43 +987,6 @@ const CDConfiguration = ({
     />
   );
 
-  const Toggle = ({
-    checked,
-    onChange,
-  }: {
-    checked: boolean;
-    onChange: (value: boolean) => void;
-  }) => (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-      style={{
-        width: 38,
-        height: 22,
-        padding: 2,
-        border: "none",
-        borderRadius: 12,
-        background: checked ? "#367ff1" : "#cbd7e6",
-        cursor: "pointer",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: checked ? "flex-end" : "flex-start",
-        flexShrink: 0,
-      }}
-    >
-      <span
-        style={{
-          width: 18,
-          height: 18,
-          borderRadius: "50%",
-          background: "#ffffff",
-          display: "block",
-        }}
-      />
-    </button>
-  );
-
   const infoBox = (children: ReactNode) => (
     <div
       style={{
@@ -1633,8 +1637,10 @@ const CDConfiguration = ({
 
 const PipelineConfiguration = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { projectId } = useParams();
   const [searchParams] = useSearchParams();
+  const pipelineId = (location.state as { pipelineId?: string } | null)?.pipelineId;
 
   const configurationMode =
     searchParams.get("mode") || "ci";
@@ -1642,6 +1648,16 @@ const PipelineConfiguration = () => {
 
   const [currentStep, setCurrentStep] =
     useState<PipelineStep>(1);
+
+  const [componentOptions, setComponentOptions] = useState<ComponentOptions | null>(null);
+  const [componentType, setComponentType] = useState<ComponentType>("backend");
+  const [language, setLanguage] = useState<ComponentLanguage>("python");
+  const [framework, setFramework] = useState<ComponentFramework | "">("");
+  const [database, setDatabase] = useState<DatabaseType>("PostgreSQL");
+  const [migrationTool, setMigrationTool] = useState<MigrationTool>("Alembic");
+  const [languageVersion, setLanguageVersion] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [apiError, setApiError] = useState("");
 
   const [credentialsOpen, setCredentialsOpen] =
     useState(false);
@@ -1664,6 +1680,13 @@ const PipelineConfiguration = () => {
   const [validationState, setValidationState] =
     useState<"idle" | "validating" | "success">("idle");
 
+  // Trigger and webhook configuration is paused until the backend supports it.
+  const [selectedTrigger, setSelectedTrigger] = useState<"Push" | "Pull Request" | "Webhook" | "Manual" | "Schedule">("Webhook");
+  const [webhookEnabled, setWebhookEnabled] = useState(true);
+  const [webhookName, setWebhookName] = useState("github-webhook");
+  const [secretToken, setSecretToken] = useState("••••••••••••••••••••••••");
+  const [showSecretToken, setShowSecretToken] = useState(false);
+
   const [username, setUsername] =
     useState("");
 
@@ -1676,39 +1699,110 @@ const PipelineConfiguration = () => {
   const [credentialDescription, setCredentialDescription] =
     useState("");
 
+  const [savedCredentialId, setSavedCredentialId] = useState("");
+  const [repositoryConnected, setRepositoryConnected] = useState(false);
+
   const [secretText, setSecretText] =
     useState("");
 
-  const [selectedTrigger, setSelectedTrigger] =
-    useState<"Push" | "Pull Request" | "Webhook" | "Manual" | "Schedule">(
-      "Webhook"
-    );
-
-  const [webhookEnabled, setWebhookEnabled] =
-    useState(true);
-
-  const [webhookName, setWebhookName] =
-    useState("github-webhook");
-
-  const [secretToken, setSecretToken] =
-    useState("••••••••••••••••••••••••");
-
-  const [showSecretToken, setShowSecretToken] =
-    useState(false);
+  useEffect(() => {
+    api.componentOptions()
+      .then((options) => {
+        setComponentOptions(options);
+        const availableLanguages = options.languages_by_component.backend;
+        const initialLanguage = availableLanguages[0] ?? "python";
+        setLanguage(initialLanguage);
+        setFramework(options.frameworks_by_component.backend[initialLanguage]?.[0] ?? "");
+        setDatabase(options.databases[0] ?? "PostgreSQL");
+        setMigrationTool(options.migration_tools_by_language[initialLanguage]?.[0] ?? "Alembic");
+        setLanguageVersion(options.default_language_versions[initialLanguage] ?? "");
+      })
+      .catch((error: unknown) => {
+        setApiError(error instanceof Error ? error.message : "Unable to load component options.");
+      });
+  }, []);
 
   const handleSaveAndNext = () => {
-    if (currentStep === 1) {
-      setCurrentStep(2);
+    void saveCurrentStep();
+  };
+
+  const saveCurrentStep = async () => {
+    if (!pipelineId) {
+      setApiError("Pipeline information is missing. Create the pipeline again to continue.");
       return;
     }
+    setIsSaving(true);
+    setApiError("");
+    try {
+      if (currentStep === 1) {
+        if (!componentOptions || !framework) {
+          throw new Error("Component options are still loading or incomplete.");
+        }
+        await api.createComponent({
+          pipeline_id: pipelineId,
+          component: componentType,
+          language,
+          framework,
+          artifact_type: componentOptions.artifact_types[0],
+          database,
+          migration_tool: migrationTool,
+          language_version: languageVersion,
+        });
+        setCurrentStep(2);
+        return;
+      }
 
-    if (currentStep === 2) {
-      setCurrentStep(3);
-      return;
-    }
+      if (!credentialId.trim() || !username.trim() || (!password && !savedCredentialId)) {
+        throw new Error("Enter a credential name, GitHub username, and personal access token.");
+      }
+      if (!repositoryUrl.trim()) {
+        throw new Error("Enter the GitHub repository HTTPS URL.");
+      }
 
-    if (currentStep === 3) {
+      let savedCredential = savedCredentialId;
+      if (!savedCredential) {
+        const credential = await api.createCredential(pipelineId, {
+          credential_name: credentialId.trim(),
+          provider: "github",
+          username: username.trim(),
+          pat_token: password,
+          description: credentialDescription.trim(),
+        });
+        savedCredential = credential.id;
+        setSavedCredentialId(credential.id);
+        setPassword("");
+      }
+      if (!repositoryConnected) {
+        const repository = await api.createRepository(pipelineId, {
+          provider: "github",
+          credential_id: savedCredential,
+          repository_url: repositoryUrl.trim(),
+        });
+        setRepositoryUrl(repository.repository_url);
+        setRepositoryConnected(true);
+      }
+      await api.publishConfig(pipelineId, {
+        definition_mode: "STANDARD_TEMPLATE",
+        configuration: {
+          stages: [{
+            id: "build",
+            name: "Build",
+            order: 1,
+            depends_on: [],
+            steps: [{
+              id: "build",
+              name: "Build",
+              order: 1,
+              operation: { type: "command", argv: ["echo", "Configure build steps"] },
+            }],
+          }],
+        },
+      });
       navigate("/devops/projects");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to save pipeline configuration.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -1730,35 +1824,32 @@ const PipelineConfiguration = () => {
   };
 
   const handleCreateCredential = () => {
-    if (selectedCredentialType === "Username with password") {
-      setRepositoryCredential(
-        credentialId.trim()
-          ? `${credentialId} (Personal Access Token)`
-          : username.trim()
-            ? `${username} (Personal Access Token)`
-            : "github-bot-token (Personal Access Token)"
-      );
-    } else {
-      setRepositoryCredential(
-        credentialId.trim()
-          ? credentialId
-          : "repository-secret"
-      );
+    if (!credentialId.trim() || !username.trim() || !password) {
+      setApiError("Enter a credential name, GitHub username, and personal access token.");
+      return;
     }
-
+    setApiError("");
+    setRepositoryCredential(`${credentialId.trim()} (GitHub PAT)`);
     setCredentialFormOpen(false);
   };
 
-  const handleValidateRepository = () => {
+  const handleValidateRepository = async () => {
     if (!repositoryUrl.trim()) {
+      setApiError("Enter the GitHub repository HTTPS URL before validating.");
       return;
     }
-
+    setApiError("");
     setValidationState("validating");
-
-    window.setTimeout(() => {
+    try {
+      const parsedUrl = new URL(repositoryUrl.trim());
+      if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "github.com" || parsedUrl.port || parsedUrl.search || parsedUrl.hash || !/^\/[^/]+\/[^/]+\/?$/.test(parsedUrl.pathname.replace(/\.git$/, ""))) {
+        throw new Error("Use an https://github.com/owner/repository URL without query strings or fragments.");
+      }
       setValidationState("success");
-    }, 1200);
+    } catch (error) {
+      setValidationState("idle");
+      setApiError(error instanceof Error ? error.message : "Unable to validate the repository.");
+    }
   };
 
   if (configurationMode === "cd" && isCdFlowEnabled) {
@@ -2013,11 +2104,21 @@ const PipelineConfiguration = () => {
                   Component Type <span>*</span>
                 </label>
 
-                <div className="select-field">
-                  <Database size={17} />
-                  <span>Backend</span>
-                  <ChevronDown size={17} />
-                </div>
+                  <div className="select-field">
+                    <Database size={17} />
+                    <select value={componentType} disabled={!componentOptions} onChange={(event) => {
+                      const nextComponent = event.target.value as ComponentType;
+                      const nextLanguage = componentOptions?.languages_by_component[nextComponent][0] ?? "python";
+                      setComponentType(nextComponent);
+                      setLanguage(nextLanguage);
+                      setFramework(componentOptions?.frameworks_by_component[nextComponent][nextLanguage]?.[0] ?? "");
+                      setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
+                      setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
+                    }}>
+                      {(componentOptions?.components ?? ["backend", "frontend"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                    </select>
+                    <ChevronDown size={17} />
+                  </div>
               </div>
 
               <div className="component-field">
@@ -2027,7 +2128,15 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Globe size={17} />
-                  <span>Python</span>
+                  <select value={language} disabled={!componentOptions} onChange={(event) => {
+                    const nextLanguage = event.target.value as ComponentLanguage;
+                    setLanguage(nextLanguage);
+                    setFramework(componentOptions?.frameworks_by_component[componentType][nextLanguage]?.[0] ?? "");
+                    setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
+                    setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
+                  }}>
+                    {(componentOptions?.languages_by_component[componentType] ?? ["python"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                   <ChevronDown size={17} />
                 </div>
               </div>
@@ -2039,7 +2148,9 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Zap size={17} />
-                  <span>FastAPI</span>
+                  <select value={framework} disabled={!componentOptions || !framework} onChange={(event) => setFramework(event.target.value as ComponentFramework)}>
+                    {(componentOptions?.frameworks_by_component[componentType][language] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                   <ChevronDown size={17} />
                 </div>
               </div>
@@ -2051,8 +2162,7 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Package size={17} />
-                  <span>OCI Container</span>
-                  <ChevronDown size={17} />
+                  <span>{componentOptions?.artifact_types[0] ?? "oci_container"}</span>
                 </div>
               </div>
 
@@ -2063,7 +2173,9 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Database size={17} />
-                  <span>PostgreSQL</span>
+                  <select value={database} disabled={!componentOptions} onChange={(event) => setDatabase(event.target.value as DatabaseType)}>
+                    {(componentOptions?.databases ?? ["PostgreSQL"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                   <ChevronDown size={17} />
                 </div>
               </div>
@@ -2075,22 +2187,27 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Settings size={17} />
-                  <span>Alembic</span>
+                  <select value={migrationTool} disabled={!componentOptions} onChange={(event) => setMigrationTool(event.target.value as MigrationTool)}>
+                    {(componentOptions?.migration_tools_by_language[language] ?? ["Alembic"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                   <ChevronDown size={17} />
                 </div>
               </div>
 
-              <div className="component-field full-width">
+              <div className="component-field">
                 <label>
-                  Delivery Target <span>*</span>
+                  Language Version <span>*</span>
                 </label>
 
                 <div className="select-field">
-                  <CircleCheck size={17} />
-                  <span>Kubernetes</span>
+                  <select value={languageVersion} disabled={!componentOptions} onChange={(event) => setLanguageVersion(event.target.value)}>
+                    {(componentOptions?.language_versions_by_language[language] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
                   <ChevronDown size={17} />
                 </div>
               </div>
+
+              {apiError && <p role="alert" className="pipeline-api-error">{apiError}</p>}
 
             </div>
 
@@ -2273,6 +2390,7 @@ const PipelineConfiguration = () => {
                     onChange={(event) => {
                       setRepositoryUrl(event.target.value);
                       setValidationState("idle");
+                      setRepositoryConnected(false);
                     }}
                   />
 
@@ -2341,7 +2459,8 @@ const PipelineConfiguration = () => {
         {/* =================================================
             STEP 3 — TRIGGERS
         ================================================= */}
-        {currentStep === 3 && (
+        {/* Trigger/webhook configuration is paused: the backend has no trigger endpoint yet. */}
+        {isTriggerStageEnabled() && currentStep === 3 && (
           <section className="trigger-config-card">
 
             <div className="config-card-heading">
@@ -2684,9 +2803,12 @@ const PipelineConfiguration = () => {
             type="button"
             className="pipeline-save-button"
             onClick={handleSaveAndNext}
+            disabled={isSaving || (currentStep === 1 && (!componentOptions || !framework))}
           >
             <span>
-              {currentStep === 3
+              {isSaving
+                ? "Saving..."
+                : currentStep === 2
                 ? "Save and create CI pipeline"
                 : "Save and Next"}
             </span>
@@ -2695,6 +2817,10 @@ const PipelineConfiguration = () => {
           </button>
 
         </div>
+
+        {apiError && currentStep === 2 && (
+          <p role="alert" className="pipeline-api-error">{apiError}</p>
+        )}
 
       </main>
 

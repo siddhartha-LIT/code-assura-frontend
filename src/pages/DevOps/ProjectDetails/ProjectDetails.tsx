@@ -3,82 +3,76 @@ import {
   CheckCircle2,
   CircleGauge,
   Eye,
+  Circle,
   GitBranch,
   MoreHorizontal,
   Plus,
   Settings,
 } from "lucide-react";
 
+import { useEffect, useState } from "react";
+
 import {
   useNavigate,
   useParams,
 } from "react-router-dom";
 
+import { api } from "../../../api/client";
+import type { PipelineSummary, Project, Repository, RunSummary } from "../../../api/types";
+
 import "./ProjectDetails.css";
 
-interface Pipeline {
-  name: string;
-  runId: string;
-  branch: string;
-  repository: string;
-  health: number;
-  lastDeployed: string;
+interface PipelineData {
+  repositories: Repository[];
+  latestRun?: RunSummary;
 }
 
-const pipelines: Pipeline[] = [
-  {
-    name: "Frontend",
-    runId: "frontend-001",
-    branch: "main",
-    repository: "github.com/inspire-org/frontend",
-    health: 91,
-    lastDeployed: "2 min ago",
-  },
-  {
-    name: "Backend API",
-    runId: "backend-api-001",
-    branch: "main",
-    repository: "github.com/inspire-org/backend-api",
-    health: 92,
-    lastDeployed: "15 min ago",
-  },
-  {
-    name: "Auth Service",
-    runId: "auth-service-001",
-    branch: "develop",
-    repository: "github.com/inspire-org/auth-service",
-    health: 76,
-    lastDeployed: "1 hour ago",
-  },
-  {
-    name: "Data Pipeline",
-    runId: "data-pipeline-001",
-    branch: "develop",
-    repository: "github.com/inspire-org/data-pipeline",
-    health: 96,
-    lastDeployed: "3 hours ago",
-  },
-  {
-    name: "Notification Svc",
-    runId: "notification-service-001",
-    branch: "main",
-    repository: "github.com/inspire-org/notification-service",
-    health: 93,
-    lastDeployed: "30 min ago",
-  },
-  {
-    name: "User Interface",
-    runId: "user-interface-001",
-    branch: "feature",
-    repository: "github.com/inspire-org/user-interface",
-    health: 90,
-    lastDeployed: "5 min ago",
-  },
-];
+const formatDate = (value: string) =>
+  new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+const statusClass = (status: string) => status.toLowerCase().replaceAll("_", "-");
 
 const ProjectDetails = () => {
   const navigate = useNavigate();
   const { projectId } = useParams();
+  const [project, setProject] = useState<Project | null>(null);
+  const [pipelineData, setPipelineData] = useState<Record<string, PipelineData>>({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    if (!projectId) return;
+
+    let isCurrent = true;
+    api.getProject(projectId)
+      .then(async (loadedProject) => {
+        const entries = await Promise.all(loadedProject.pipelines.map(async (pipeline) => {
+          const [repositoriesResult, runsResult] = await Promise.allSettled([
+            api.listRepositories(pipeline.id),
+            api.listRuns(pipeline.id, 0, 1),
+          ]);
+          return [pipeline.id, {
+            repositories: repositoriesResult.status === "fulfilled" ? repositoriesResult.value.items : [],
+            latestRun: runsResult.status === "fulfilled" ? runsResult.value.items[0] : undefined,
+          }] as const;
+        }));
+
+        if (isCurrent) {
+          setProject(loadedProject);
+          setPipelineData(Object.fromEntries(entries));
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setErrorMessage(error instanceof Error ? error.message : "Unable to load project details.");
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoading(false);
+      });
+
+    return () => { isCurrent = false; };
+  }, [projectId]);
 
   /* =====================================================
      CREATE PIPELINE
@@ -100,6 +94,23 @@ const ProjectDetails = () => {
     );
   };
 
+  if (!projectId) {
+    return <div className="project-details-page"><p role="alert">Project ID is missing.</p></div>;
+  }
+
+  if (isLoading) {
+    return <div className="project-details-page"><p>Loading project...</p></div>;
+  }
+
+  if (errorMessage || !project) {
+    return <div className="project-details-page"><p role="alert">{errorMessage || "Project not found."}</p></div>;
+  }
+
+  const statusLabel = project.status.replaceAll("_", " ");
+  const successfulRuns = project.pipelines.filter((pipeline) =>
+    pipelineData[pipeline.id]?.latestRun?.status === "PASSED"
+  ).length;
+
   return (
     <div className="project-details-page">
 
@@ -109,12 +120,12 @@ const ProjectDetails = () => {
 
       <div className="project-deployment-summary">
         <div className="project-summary-status">
-          <span className="project-summary-dot" />
+          <span className={`project-summary-dot ${statusClass(project.status)}`} />
 
-          <span>Success</span>
+          <span>{statusLabel}</span>
 
           <span className="project-summary-count">
-            6/6
+            {successfulRuns}/{project.pipelines.length}
           </span>
         </div>
 
@@ -124,9 +135,9 @@ const ProjectDetails = () => {
             strokeWidth={1.8}
           />
 
-          <span>Total time to deploy</span>
+          <span>Pipelines</span>
 
-          <strong>5 Min</strong>
+          <strong>{project.pipelines.length}</strong>
         </div>
       </div>
 
@@ -140,7 +151,7 @@ const ProjectDetails = () => {
             <CalendarDays size={13} />
 
             <span>
-              Created 18 Dec, 2026 • 03:20 PM
+              Created {formatDate(project.created_at)}
             </span>
           </div>
 
@@ -156,12 +167,11 @@ const ProjectDetails = () => {
         <div className="project-info-main">
           <div className="project-info-text">
             <h1>
-              BI Platform
+              {project.name}
             </h1>
 
             <p>
-              Optimizing synthetic data generation queries
-              for model training acceleration.
+              {project.description || "No project description provided."}
             </p>
           </div>
 
@@ -202,7 +212,7 @@ const ProjectDetails = () => {
             </span>
 
             <span className="project-pipelines-count">
-              6
+              {project.pipelines.length}
             </span>
           </div>
         </div>
@@ -219,7 +229,7 @@ const ProjectDetails = () => {
                 </th>
 
                 <th>
-                  GIT REPO NAME
+                  REPOSITORY
                 </th>
 
                 <th>
@@ -227,15 +237,15 @@ const ProjectDetails = () => {
                 </th>
 
                 <th>
-                  ENVIRONMENT
+                  CONFIGURATION
                 </th>
 
                 <th>
-                  PIPELINE HEALTH
+                  LATEST RUN
                 </th>
 
                 <th>
-                  LAST DEPLOYED
+                  CREATED
                 </th>
 
                 <th>
@@ -245,26 +255,29 @@ const ProjectDetails = () => {
             </thead>
 
             <tbody>
-              {pipelines.map((pipeline) => (
+              {project.pipelines.length === 0 && (
+                <tr><td colSpan={7} className="project-pipelines-empty">No pipelines have been created for this project.</td></tr>
+              )}
+              {project.pipelines.map((pipeline: PipelineSummary) => {
+                const data = pipelineData[pipeline.id];
+                const repository = data?.repositories[0];
+                const latestRun = data?.latestRun;
+                const pipelineStatus = latestRun?.status ?? (pipeline.current_config_version_id ? "READY" : "NOT_CONFIGURED");
+                return (
                 <tr
-                  key={pipeline.name}
+                  key={pipeline.id}
                   onClick={() =>
-                    handlePipelineClick(
-                      pipeline.runId
-                    )
+                    latestRun && handlePipelineClick(latestRun.id)
                   }
-                  role="button"
-                  tabIndex={0}
+                  role={latestRun ? "button" : undefined}
+                  tabIndex={latestRun ? 0 : undefined}
                   onKeyDown={(event) => {
-                    if (
+                    if (latestRun && (
                       event.key === "Enter" ||
                       event.key === " "
-                    ) {
+                    )) {
                       event.preventDefault();
-
-                      handlePipelineClick(
-                        pipeline.runId
-                      );
+                      handlePipelineClick(latestRun.id);
                     }
                   }}
                 >
@@ -273,11 +286,11 @@ const ProjectDetails = () => {
 
                   <td>
                     <div className="pipeline-name-cell">
-                      <CheckCircle2
+                        {latestRun?.status === "PASSED" ? <CheckCircle2
                         className="pipeline-success-icon"
                         size={20}
                         strokeWidth={2}
-                      />
+                      /> : <Circle size={20} className="pipeline-neutral-icon" />}
 
                       <div className="pipeline-name-details">
                         <strong>
@@ -287,7 +300,7 @@ const ProjectDetails = () => {
                         <span>
                           <CalendarDays size={13} />
 
-                          Created 18 Dec, 2026
+                          Created {formatDate(pipeline.created_at)}
                         </span>
                       </div>
                     </div>
@@ -299,7 +312,7 @@ const ProjectDetails = () => {
                     <span className="pipeline-branch">
                       <GitBranch size={12} />
 
-                      {pipeline.branch}
+                      {repository?.default_branch ?? "Not connected"}
                     </span>
                   </td>
 
@@ -307,7 +320,7 @@ const ProjectDetails = () => {
 
                   <td>
                     <span className="pipeline-repository">
-                      {pipeline.repository}
+                      {repository?.full_name ?? "No repository connected"}
                     </span>
                   </td>
 
@@ -315,7 +328,7 @@ const ProjectDetails = () => {
 
                   <td>
                     <span className="pipeline-environment">
-                      Production
+                      {pipeline.current_config_version_id ? "Published" : "Not configured"}
                     </span>
                   </td>
 
@@ -323,13 +336,9 @@ const ProjectDetails = () => {
 
                   <td>
                     <span
-                      className={`pipeline-health ${
-                        pipeline.health < 80
-                          ? "warning"
-                          : ""
-                      }`}
+                      className={`pipeline-health ${statusClass(pipelineStatus)}`}
                     >
-                      {pipeline.health}%
+                      {latestRun?.status ?? (pipeline.current_config_version_id ? "Ready" : "Setup needed")}
                     </span>
                   </td>
 
@@ -337,7 +346,7 @@ const ProjectDetails = () => {
 
                   <td>
                     <span className="pipeline-last-deployed">
-                      {pipeline.lastDeployed}
+                      {latestRun ? formatDate(latestRun.created_at) : "No runs yet"}
                     </span>
                   </td>
 
@@ -346,8 +355,8 @@ const ProjectDetails = () => {
                   <td>
                     <div className="pipeline-actions">
 
-                      <span className="pipeline-success-badge">
-                        Success
+                      <span className={`pipeline-status-badge ${statusClass(pipelineStatus)}`}>
+                        {pipelineStatus.replaceAll("_", " ")}
                       </span>
 
                       <button
@@ -357,10 +366,9 @@ const ProjectDetails = () => {
                         onClick={(event) => {
                           event.stopPropagation();
 
-                          handlePipelineClick(
-                            pipeline.runId
-                          );
+                          if (latestRun) handlePipelineClick(latestRun.id);
                         }}
+                        disabled={!latestRun}
                       >
                         <Eye size={16} />
                       </button>
@@ -371,7 +379,11 @@ const ProjectDetails = () => {
                         aria-label={`Configure ${pipeline.name}`}
                         onClick={(event) => {
                           event.stopPropagation();
+                          if (!pipeline.current_config_version_id) {
+                            navigate(`/devops/projects/${project.id}/configure`, { state: { pipelineId: pipeline.id } });
+                          }
                         }}
+                        disabled={Boolean(pipeline.current_config_version_id)}
                       >
                         <Settings size={16} />
                       </button>
@@ -380,7 +392,7 @@ const ProjectDetails = () => {
                   </td>
 
                 </tr>
-              ))}
+              );})}
             </tbody>
 
           </table>

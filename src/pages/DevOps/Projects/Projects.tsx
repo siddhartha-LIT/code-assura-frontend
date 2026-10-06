@@ -15,16 +15,14 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import NewProject from "../NewProject/NewProject";
+import { api } from "../../../api/client";
+import type { Project } from "../../../api/types";
 
 import "./Projects.css";
 
-interface Project {
-  id: number;
-  name: string;
-  description: string;
-}
-
 type ColumnId = "failed" | "success" | "configure";
+
+const showLegacyDemoProjects = () => false;
 
 interface ProjectColumn {
   id: ColumnId;
@@ -54,6 +52,8 @@ const Projects = () => {
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const [columns, setColumns] =
     useState<ProjectColumn[]>(defaultColumns);
@@ -62,12 +62,10 @@ const Projects = () => {
     useState<ColumnId | null>(null);
 
   useEffect(() => {
-    const storedProjects =
-      localStorage.getItem("devops-projects");
-
-    if (storedProjects) {
-      setProjects(JSON.parse(storedProjects));
-    }
+    api.listProjects()
+      .then((page) => setProjects(page.items))
+      .catch((error: unknown) => setLoadError(error instanceof Error ? error.message : "Unable to load projects."))
+      .finally(() => setIsLoading(false));
   }, []);
 
   /* =========================================================
@@ -75,7 +73,7 @@ const Projects = () => {
   ========================================================= */
 
   const handleProjectClick = (
-        projectId: number | string
+        projectId: string
     ) => {
         navigate(`/devops/projects/${projectId}`);
     };
@@ -85,7 +83,7 @@ const Projects = () => {
   ========================================================= */
 
   const handleCreatePipeline = (
-        projectId: number | string,
+        projectId: string,
         event?: React.MouseEvent<HTMLButtonElement>
     ) => {
         event?.preventDefault();
@@ -147,11 +145,8 @@ const Projects = () => {
   const getProjectsForColumn = (
     columnId: ColumnId
   ) => {
-    if (columnId === "configure") {
-      return projects;
-    }
-
-    return [];
+    const status = columnId === "configure" ? "not_configured" : columnId;
+    return projects.filter((project) => project.status === status);
   };
 
   /* =========================================================
@@ -159,8 +154,7 @@ const Projects = () => {
   ========================================================= */
 
   const renderProjectCard = (
-    project: Project,
-    columnId: ColumnId
+    project: Project
   ) => {
     return (
       <div
@@ -218,18 +212,24 @@ const Projects = () => {
             </span>
 
             <span className="pipeline-count">
-              0
+              {project.pipelines.length}
             </span>
           </div>
 
           <ChevronDown size={15} />
         </div>
 
-        <div className="project-pipelines-empty">
-          <span>
-            No pipelines configured
-          </span>
-        </div>
+        {project.pipelines.length === 0 ? (
+          <div className="project-pipelines-empty"><span>No pipelines configured</span></div>
+        ) : project.pipelines.map((pipeline) => (
+          <div className="pipeline-row" key={pipeline.id}>
+            <div><Settings size={14} /><span>{pipeline.name}</span></div>
+            <span className={pipeline.current_config_version_id ? "status-success" : "status-failed"}>
+              {pipeline.current_config_version_id ? "Configured" : "Needs setup"}
+            </span>
+            <Eye size={14} />
+          </div>
+        ))}
 
         <button
           type="button"
@@ -254,6 +254,14 @@ const Projects = () => {
   /* =========================================================
      NO PROJECTS
   ========================================================= */
+
+  if (isLoading) {
+    return <div className="projects-page"><div className="projects-content">Loading projects...</div></div>;
+  }
+
+  if (loadError) {
+    return <div className="projects-page"><div className="projects-content"><p role="alert">{loadError}</p></div></div>;
+  }
 
   if (projects.length === 0) {
     return <NewProject />;
@@ -307,7 +315,7 @@ const Projects = () => {
                     </span>
 
                     <span className="column-count">
-                      {column.count}
+                      {columnProjects.length}
                     </span>
 
                   </div>
@@ -327,12 +335,9 @@ const Projects = () => {
                   {columnProjects.length > 0 ? (
                     columnProjects.map(
                       (project) =>
-                        renderProjectCard(
-                          project,
-                          column.id
-                        )
+                        renderProjectCard(project)
                     )
-                  ) : (
+                  ) : showLegacyDemoProjects() ? (
                     <>
 
                       {/* =================================================
@@ -806,6 +811,10 @@ const Projects = () => {
                         )}
 
                     </>
+                  ) : (
+                    <div className="empty-column">
+                      <span>No {column.title.toLowerCase()} projects</span>
+                    </div>
                   )}
 
                 </div>

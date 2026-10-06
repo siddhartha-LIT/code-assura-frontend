@@ -389,6 +389,29 @@
   margin-left: auto;
 }
 
+.select-field select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.pipeline-api-error {
+  margin: 12px 0 0;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.pipeline-save-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 /* =========================================================
    ACTIONS
 ========================================================= */

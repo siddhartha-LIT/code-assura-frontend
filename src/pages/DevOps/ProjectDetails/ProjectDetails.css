@@ -63,6 +63,14 @@
   background: #0ca55b;
 }
 
+.project-summary-dot.not-configured {
+  background: #8290a3;
+}
+
+.project-summary-dot.failed {
+  background: #d92d20;
+}
+
 .project-summary-count {
   min-width: 35px;
   height: 23px;
@@ -414,6 +422,16 @@
   cursor: pointer;
 }
 
+.project-pipelines-table tbody tr[role="button"]:hover {
+  background: #f8fafc;
+}
+
+.project-pipelines-empty {
+  height: 84px;
+  color: #667994 !important;
+  text-align: center;
+}
+
 /* =========================================================
    COLUMN WIDTHS
 ========================================================= */
@@ -470,6 +488,11 @@
   flex: 0 0 auto;
 
   color: #0db45f;
+}
+
+.pipeline-neutral-icon {
+  flex: 0 0 auto;
+  color: #8a98aa;
 }
 
 .pipeline-name-details {
@@ -584,6 +607,21 @@
   color: #f1a400;
 }
 
+.pipeline-health.failed,
+.pipeline-health.blocked,
+.pipeline-health.cancelled {
+  color: #d92d20;
+}
+
+.pipeline-health.running,
+.pipeline-health.queued {
+  color: #175cd3;
+}
+
+.pipeline-health.not-configured {
+  color: #667085;
+}
+
 /* =========================================================
    LAST DEPLOYED
 ========================================================= */
@@ -632,6 +670,41 @@
   font-weight: 700;
 }
 
+.pipeline-status-badge {
+  min-width: 61px;
+  min-height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #eef2f6;
+  color: #52647a;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.pipeline-status-badge.passed,
+.pipeline-status-badge.ready {
+  background: #dcf9e9;
+  color: #0ca85a;
+}
+
+.pipeline-status-badge.failed,
+.pipeline-status-badge.blocked,
+.pipeline-status-badge.cancelled {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.pipeline-status-badge.running,
+.pipeline-status-badge.queued {
+  background: #dbeaff;
+  color: #175cd3;
+}
+
 .pipeline-action-button {
   width: 32px;
   height: 32px;
@@ -657,6 +730,11 @@
   background: #f5f8fb;
 
   border-color: #c8d5e3;
+}
+
+.pipeline-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 /* =========================================================
