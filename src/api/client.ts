@@ -1,0 +1,100 @@
+import type * as T from "./types";
+
+const BASE = import.meta.env.VITE_API_BASE ?? "";
+const V1 = `${BASE}/api/v1`;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly body: T.ApiErrorBody | null;
+
+  constructor(status: number, body: T.ApiErrorBody | null) {
+    super(body?.error.message ?? `HTTP ${status}`);
+    this.status = status;
+    this.body = body;
+    this.name = "ApiError";
+  }
+
+  get code() {
+    return this.body?.error.code;
+  }
+
+  fieldErrors(): Record<string, string> {
+    const errors: Record<string, string> = {};
+    for (const detail of this.body?.error.details ?? []) {
+      errors[detail.location.filter((part) => part !== "body").join(".")] = detail.message;
+    }
+    return errors;
+  }
+}
+
+async function request<R>(method: string, path: string, body?: unknown): Promise<R> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Unable to reach the backend. Check that it is running and try again.");
+  }
+
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(response.status, data as T.ApiErrorBody | null);
+  }
+  return data as R;
+}
+
+const page = (offset = 0, limit = 25) => `?offset=${offset}&limit=${limit}`;
+
+export const api = {
+  health: () => request<{ status: string; service: string }>("GET", `${BASE}/health`),
+
+  listProjects: (offset = 0, limit = 25) =>
+    request<T.Page<T.Project>>("GET", `${V1}/projects${page(offset, limit)}`),
+  getProject: (id: T.UUID) => request<T.Project>("GET", `${V1}/projects/${encodeURIComponent(id)}`),
+  createProject: (body: T.ProjectCreate) => request<T.Project>("POST", `${V1}/projects`, body),
+
+  listPipelines: (projectId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.PipelineSummary>>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/pipelines${page(offset, limit)}`),
+  createPipeline: (projectId: T.UUID, body: T.PipelineCreate) =>
+    request<T.Pipeline>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/pipelines`, body),
+  getPipeline: (id: T.UUID) => request<T.Pipeline>("GET", `${V1}/pipelines/${encodeURIComponent(id)}`),
+
+  componentOptions: () => request<T.ComponentOptions>("GET", `${V1}/ci-pipeline/component/options`),
+  createComponent: (body: T.ComponentCreate) => request<T.Component>("POST", `${V1}/ci-pipeline/component/create`, body),
+  listComponents: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Component[]>("GET", `${V1}/ci-pipeline/component/${encodeURIComponent(pipelineId)}${page(offset, limit)}`),
+
+  createCredential: (pipelineId: T.UUID, body: T.CredentialCreate) =>
+    request<T.Credential>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/repository-credentials`, body),
+  listCredentials: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.Credential>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/repository-credentials${page(offset, limit)}`),
+  createRepository: (pipelineId: T.UUID, body: T.RepositoryCreate) =>
+    request<T.Repository>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/repositories`, body),
+  listRepositories: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.Repository>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/repositories${page(offset, limit)}`),
+  getRepository: (id: T.UUID) => request<T.Repository>("GET", `${V1}/repositories/${encodeURIComponent(id)}`),
+
+  publishConfig: (pipelineId: T.UUID, body: T.ConfigVersionCreate) =>
+    request<T.ConfigVersion>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/config-versions`, body),
+  listConfigVersions: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.ConfigVersion>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/config-versions${page(offset, limit)}`),
+  getConfigVersion: (id: T.UUID) => request<T.ConfigVersion>("GET", `${V1}/pipeline-config-versions/${encodeURIComponent(id)}`),
+  getResolvedDefinition: (id: T.UUID) =>
+    request<T.ResolvedDefinition>("GET", `${V1}/pipeline-config-versions/${encodeURIComponent(id)}/resolved-definition`),
+
+  createRun: (pipelineId: T.UUID, body: T.RunCreate = {}) =>
+    request<T.Run>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs`, body),
+  listRuns: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.RunSummary>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs${page(offset, limit)}`),
+  getRun: (id: T.UUID) => request<T.Run>("GET", `${V1}/runs/${encodeURIComponent(id)}`),
+  executeRun: (id: T.UUID) => request<T.Run>("POST", `${V1}/runs/${encodeURIComponent(id)}/execute`),
+  listStages: (runId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.StageRunSummary>>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages${page(offset, limit)}`),
+  getStage: (runId: T.UUID, stageId: string) =>
+    request<T.StageRun>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}`),
+  getStep: (runId: T.UUID, stageId: string, stepId: string) =>
+    request<T.StepRun>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}/steps/${encodeURIComponent(stepId)}`),
+};
