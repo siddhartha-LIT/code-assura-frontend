@@ -17,12 +17,13 @@ import {
   Package,
   Settings,
   ShieldCheck,
-  Sparkles,
   TestTube2,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ComponentType } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
+import type { ExecutionStatus, StageRun, StepRun } from "../../../api/types";
+import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepGif from "../../../assets/pipeline/running-step.gif";
 import completedStagePng from "../../../assets/pipeline/completed-stage.png";
@@ -35,9 +36,14 @@ interface PipelineStep {
   name: string;
   status: StepStatus;
   duration: string;
+  stdout?: string;
+  stderr?: string;
+  command?: string[] | null;
+  startedAt?: string | null;
 }
 
 interface PipelineStage {
+  id?: string;
   name: string;
   completed: number;
   total: number;
@@ -46,114 +52,6 @@ interface PipelineStage {
   icon: ComponentType<{ size?: number; strokeWidth?: number }>;
   steps: PipelineStep[];
 }
-
-const stages: PipelineStage[] = [
-  {
-    name: "SOURCE",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "04m 12s",
-    icon: FileCode2,
-    steps: [
-      { name: "Repository connection", status: "passed", duration: "0m 38s" },
-      { name: "Checkout code", status: "passed", duration: "1m 05s" },
-      { name: "Fetch submodules", status: "passed", duration: "1m 12s" },
-      { name: "Branch / commit validation", status: "passed", duration: "0m 44s" },
-      { name: "Trigger identified", status: "passed", duration: "0m 33s" },
-    ],
-  },
-  {
-    name: "VALIDATE",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "03m 47s",
-    icon: ClipboardCheckIcon,
-    steps: [
-      { name: "Workload profile check", status: "passed", duration: "0m 52s" },
-      { name: "Runtime / framework", status: "passed", duration: "0m 41s" },
-      { name: "Dependency files check", status: "passed", duration: "0m 58s" },
-      { name: "Dockerfile / IaC detection", status: "passed", duration: "0m 29s" },
-      { name: "Secrets references", status: "passed", duration: "0m 47s" },
-    ],
-  },
-  {
-    name: "BUILD",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "02m 47s",
-    icon: Package,
-    steps: [
-      { name: "Setup Python runtime", status: "passed", duration: "0m 22s" },
-      { name: "Restore cache", status: "passed", duration: "0m 51s" },
-      { name: "Install dependencies", status: "passed", duration: "0m 58s" },
-      { name: "Lint / format / type check", status: "passed", duration: "0m 19s" },
-      { name: "Build application package", status: "passed", duration: "0m 17s" },
-    ],
-  },
-  {
-    name: "TEST",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "02m 55s",
-    icon: TestTube2,
-    steps: [
-      { name: "Unit tests", status: "passed", duration: "0m 38s" },
-      { name: "Coverage", status: "passed", duration: "1m 05s" },
-      { name: "Integration tests", status: "passed", duration: "1m 12s" },
-      { name: "API tests", status: "passed", duration: "0m 31s" },
-      { name: "Migration / DB tests", status: "passed", duration: "0m 19s" },
-    ],
-  },
-  {
-    name: "SECURITY",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "02m 36s",
-    icon: ShieldCheck,
-    steps: [
-      { name: "Secret scan", status: "passed", duration: "0m 38s" },
-      { name: "SAST", status: "passed", duration: "1m 05s" },
-      { name: "SCA / dependency scan", status: "passed", duration: "1m 12s" },
-      { name: "License + SBOM", status: "passed", duration: "0m 44s" },
-      { name: "Container / IaC scan", status: "passed", duration: "0m 33s" },
-    ],
-  },
-  {
-    name: "PACKAGE",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "02m 21s",
-    icon: Box,
-    steps: [
-      { name: "Build Docker image", status: "passed", duration: "0m 38s" },
-      { name: "Generate metadata", status: "passed", duration: "1m 05s" },
-      { name: "Sign artifact", status: "passed", duration: "1m 12s" },
-      { name: "Push to registry", status: "passed", duration: "0m 44s" },
-      { name: "Capture digest", status: "passed", duration: "0m 33s" },
-    ],
-  },
-  {
-    name: "QUALITY GATE",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "01m 54s",
-    icon: Sparkles,
-    steps: [
-      { name: "Test gate", status: "passed", duration: "0m 38s" },
-      { name: "Security gate", status: "passed", duration: "1m 05s" },
-      { name: "Compliance gate", status: "passed", duration: "1m 12s" },
-      { name: "Rollback readiness", status: "passed", duration: "0m 44s" },
-      { name: "Promotion allowed", status: "passed", duration: "0m 33s" },
-    ],
-  },
-];
 
 const cdStages: PipelineStage[] = [
   {
@@ -263,32 +161,6 @@ const cdStages: PipelineStage[] = [
   },
 ];
 
-function ClipboardCheckIcon({
-  size = 18,
-  strokeWidth = 1.8,
-}: {
-  size?: number;
-  strokeWidth?: number;
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="5" y="4" width="14" height="17" rx="2" />
-      <path d="M9 4.5V3h6v1.5" />
-      <path d="m9 13 2 2 4-4" />
-    </svg>
-  );
-}
-
 const getStageStatusClass = (status: PipelineStage["status"]) => {
   switch (status) {
     case "Passed":
@@ -303,66 +175,66 @@ const getStageStatusClass = (status: PipelineStage["status"]) => {
 };
 
 
-const getStageId = (stage: PipelineStage) =>
-  stage.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+const getStageId = (stage: PipelineStage) => stage.id ?? stage.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const allStages = [...stages, ...cdStages];
-
-const getStageArtifacts = (stage: PipelineStage) => {
-  const base = stage.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return [
-    `${base}-report.json`,
-    `${base}-metadata.json`,
-    `${base}-evidence.zip`,
-  ];
+const getStatus = (status: ExecutionStatus): PipelineStage["status"] => {
+  if (status === "PASSED") return "Passed";
+  if (status === "RUNNING") return "Running";
+  if (status === "PENDING" || status === "QUEUED" || status === "WAITING_APPROVAL") return "Pending";
+  return "Failed";
 };
 
-const getStageEnvironment = (stage: PipelineStage) => {
-  if (stage.name === "DEV" || stage.name === "DEV GATE") {
-    return [
-      ["Environment", "Development"],
-      ["Region", "East US"],
-      ["Cluster", "dev-aks-cluster"],
-      ["Namespace", "backend-api-dev"],
-      ["Deployment", "backend-api"],
-    ];
-  }
-
-  if (stage.name === "QA" || stage.name === "QA GATE") {
-    return [
-      ["Environment", "QA"],
-      ["Region", "East US"],
-      ["Cluster", "qa-aks-cluster"],
-      ["Namespace", "backend-api-qa"],
-      ["Deployment", "backend-api"],
-    ];
-  }
-
-  if (
-    stage.name === "UAT / PRE-PROD" ||
-    stage.name === "PROD GATE" ||
-    stage.name === "PRODUCTION"
-  ) {
-    return [
-      ["Environment", stage.name === "PRODUCTION" ? "Production" : "UAT / Pre-Prod"],
-      ["Region", "East US"],
-      ["Cluster", "prod-aks-cluster"],
-      ["Namespace", "backend-api-prod"],
-      ["Deployment", "backend-api"],
-    ];
-  }
-
-  return [
-    ["Runner", "Nexa CI Runner"],
-    ["Branch", "main"],
-    ["Runtime", "Node.js 20.x"],
-    ["Repository", "backend-api"],
-    ["Commit", "a3ffc123"],
-  ];
+const formatDuration = (durationSeconds: number) => {
+  const minutes = Math.floor(durationSeconds / 60);
+  const seconds = Math.floor(durationSeconds % 60);
+  return `${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
 };
+
+const getRunStageIcon = (name: string): PipelineStage["icon"] => {
+  const upperName = name.toUpperCase();
+  if (upperName.includes("TEST")) return TestTube2;
+  if (upperName.includes("SECURITY")) return ShieldCheck;
+  if (upperName.includes("PACKAGE") || upperName.includes("BUILD")) return Package;
+  if (upperName.includes("DEPLOY")) return Box;
+  return FileCode2;
+};
+
+const mapStep = (step: StepRun): PipelineStep => ({
+  name: step.name,
+  status: getStatus(step.status).toLowerCase() as StepStatus,
+  duration: step.duration_seconds == null ? "" : formatDuration(step.duration_seconds),
+  stdout: step.stdout,
+  stderr: step.stderr,
+  command: step.command,
+  startedAt: step.started_at,
+});
+
+const mapStage = (stage: StageRun): PipelineStage => ({
+  id: stage.stage_definition_id,
+  name: stage.name,
+  completed: stage.counters.completed_steps,
+  total: stage.counters.total_steps,
+  status: getStatus(stage.status),
+  duration: stage.steps.reduce((total, step) => total + (step.duration_seconds ?? 0), 0)
+    ? formatDuration(stage.steps.reduce((total, step) => total + (step.duration_seconds ?? 0), 0))
+    : "",
+  icon: getRunStageIcon(stage.name),
+  steps: stage.steps.map(mapStep),
+});
+
+const getStageEnvironment = (run: NonNullable<PipelineRunOutletContext["run"]>) => [
+  ["Branch", run.source_branch ?? "—"],
+  ["Commit", run.source_commit ?? "—"],
+  ["Trigger", run.trigger_type ?? "—"],
+  ["Triggered by", run.triggered_by ?? "—"],
+];
+
+const getStageLogRows = (stage: PipelineStage) => stage.steps.flatMap((step) => {
+  const timestamp = step.startedAt ? new Date(step.startedAt).toLocaleTimeString() : "—";
+  const stdout = (step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "INFO" }));
+  const stderr = (step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "ERROR" }));
+  return [...stdout, ...stderr].map((entry) => ({ ...entry, timestamp, stepName: step.name }));
+});
 
 const getStageReport = (stage: PipelineStage) => {
   const failedStep = stage.steps.find((step) => step.status === "failed");
@@ -385,7 +257,10 @@ const getStageReport = (stage: PipelineStage) => {
 const PipelineRun = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("logs");
+  const { run, runError, isLoadingRun, runActionError } = useOutletContext<PipelineRunOutletContext>();
   const isCdFlowEnabled = false;
+  const stages = useMemo(() => run?.stages.map(mapStage) ?? [], [run]);
+  const allStages = [...stages, ...cdStages];
 
   const selectedStageId = searchParams.get("stage");
   const selectedStage = allStages.find(
@@ -399,6 +274,19 @@ const PipelineRun = () => {
     : false;
 
   const ciCompleted = stages.every((stage) => stage.status === "Passed");
+  if (!run) {
+    return <div className="pipeline-run-page"><p role={runError ? "alert" : undefined}>{runError || (isLoadingRun ? "Loading run..." : "Run data is unavailable.")}</p></div>;
+  }
+
+  const runDurationSeconds = run.stages.reduce(
+    (total, stage) => total + stage.steps.reduce((stepTotal, step) => stepTotal + (step.duration_seconds ?? 0), 0),
+    0,
+  );
+  const runLogEntries = stages.flatMap((stage) => stage.steps.flatMap((step) => [
+    ...(step.command?.length ? [{ kind: "command", text: step.command.join(" "), stepName: step.name }] : []),
+    ...(step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "output", text, stepName: step.name })),
+    ...(step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "error", text, stepName: step.name })),
+  ]));
 
   const selectStage = (stage: PipelineStage) => {
     setActiveTab("logs");
@@ -573,8 +461,9 @@ const PipelineRun = () => {
   const renderStageDetails = (stage: PipelineStage) => {
     const StageIcon = stage.icon;
     const report = getStageReport(stage);
-    const artifacts = getStageArtifacts(stage);
-    const environment = getStageEnvironment(stage);
+    const artifacts: string[] = [];
+    const environment = getStageEnvironment(run);
+    const logRows = getStageLogRows(stage);
 
     return (
       <section className="pipeline-stage-details">
@@ -729,22 +618,16 @@ const PipelineRun = () => {
                 <span>Message</span>
               </div>
 
-              {stage.steps.map((step, index) => (
-                <div className="stage-log-table-row" key={step.name}>
+              {logRows.length === 0 ? (
+                <div className="stage-log-table-row"><span>—</span><span>—</span><span>—</span><span>[{stage.name}]</span><span>—</span><span>No output has been recorded.</span></div>
+              ) : logRows.map((entry, index) => (
+                <div className="stage-log-table-row" key={`${entry.stepName}-${index}`}>
                   <span>{index + 1}</span>
-                  <span>10:2{index}:0{index}.231</span>
-                  <span className="stage-log-info">
-                    {step.status === "failed" ? "ERROR" : step.status === "running" ? "RUN" : "INFO"}
-                  </span>
+                  <span>{entry.timestamp}</span>
+                  <span className="stage-log-info">{entry.level}</span>
                   <span>[{stage.name}]</span>
-                  <span>[{step.name}]</span>
-                  <span>
-                    {step.status === "failed"
-                      ? `${step.name} failed. Processing stopped.`
-                      : step.status === "running"
-                        ? `${step.name} is currently running...`
-                        : `${step.name} completed successfully.`}
-                  </span>
+                  <span>[{entry.stepName}]</span>
+                  <span>{entry.message}</span>
                 </div>
               ))}
             </div>
@@ -754,15 +637,9 @@ const PipelineRun = () => {
             <div className="stage-details-resource-panel">
               <h3>Artifacts</h3>
               <div className="stage-resource-list">
-                {artifacts.map((artifact) => (
-                  <div className="stage-resource-item" key={artifact}>
-                    <Package size={15} />
-                    <span>{artifact}</span>
-                    <button type="button">
-                      <Download size={13} />
-                    </button>
-                  </div>
-                ))}
+                {artifacts.length ? artifacts.map((artifact) => (
+                  <div className="stage-resource-item" key={artifact}><Package size={15} /><span>{artifact}</span><button type="button"><Download size={13} /></button></div>
+                )) : <p>No artifacts are available for this run.</p>}
               </div>
             </div>
           )}
@@ -810,48 +687,29 @@ const PipelineRun = () => {
     <div className="pipeline-run-page">
       <div className="pipeline-run-top">
         <div className="pipeline-run-status-row">
-          <span className="pipeline-run-status-badge">
-            <span className="pipeline-run-status-dot" />
-            Running
-          </span>
-
-          <span>Triggered by <strong>bash</strong></span>
+          <span className={`pipeline-run-status-badge ${run.status.toLowerCase()}`}><span className="pipeline-run-status-dot" />{run.status}</span>
+          <span>Triggered by <strong>{run.triggered_by || "—"}</strong></span>
           <span className="pipeline-run-separator">•</span>
-          <span>main</span>
+          <span>{run.source_branch || "—"}</span>
           <span className="pipeline-run-separator">•</span>
-          <span>2m 21s elapsed</span>
+          <span>{runDurationSeconds ? formatDuration(runDurationSeconds) : "—"}</span>
         </div>
-
         <div className="pipeline-run-title-row">
-          <h1>feat: add multi-region failover support</h1>
-
+          <h1>Pipeline run</h1>
           <div className="pipeline-run-card-actions">
-            <button
-              type="button"
-              className="pipeline-run-icon-button"
-              aria-label="Pipeline settings"
-            >
-              <Settings size={15} />
-            </button>
-
-            <button
-              type="button"
-              className="pipeline-run-icon-button"
-              aria-label="More pipeline actions"
-            >
-              <MoreHorizontal size={16} />
-            </button>
+            <button type="button" className="pipeline-run-icon-button" aria-label="Pipeline settings"><Settings size={15} /></button>
+            <button type="button" className="pipeline-run-icon-button" aria-label="More pipeline actions"><MoreHorizontal size={16} /></button>
           </div>
         </div>
-
         <div className="pipeline-run-meta">
-          <span><GitBranch size={12} /> a3ffc123</span>
+          <span><GitBranch size={12} /> {run.source_commit || "—"}</span>
           <span>•</span>
-          <span><GitBranch size={12} /> main</span>
+          <span><GitBranch size={12} /> {run.source_branch || "—"}</span>
           <span>•</span>
-          <span><GitPullRequest size={12} /> Veeranke Rajesh</span>
+          <span><GitPullRequest size={12} /> {run.trigger_type || "—"}</span>
         </div>
       </div>
+      {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
 
       {!selectedStage && (
         <>
@@ -884,46 +742,25 @@ const PipelineRun = () => {
           )}
 
           <div className="pipeline-run-logs-section">
-        <div className="pipeline-run-logs-heading">
-          <div className="pipeline-run-logs-title">
-            <TerminalIcon />
-            <h2>Test</h2>
-            <span>Step logs</span>
-          </div>
-
-          <div className="pipeline-run-logs-status">
-            <span className="pipeline-run-status-badge">
-              <span className="pipeline-run-status-dot" />
-              Running
-            </span>
-            <strong>02m 47s</strong>
-          </div>
-        </div>
-
-        <div className="pipeline-run-terminal">
-          <div className="terminal-line terminal-command">
-            <span className="terminal-prompt">$</span>
-            jest --maxWorkers=4 --coverage --ci
-          </div>
-
-          <div className="terminal-line terminal-success">
-            PASS&nbsp;&nbsp; src/auth/queue.test.ts (312 tests)
-          </div>
-
-          <div className="terminal-line terminal-success">
-            PASS&nbsp;&nbsp; src/api/webhooks.test.ts (48 tests)
-          </div>
-
-          <div className="terminal-line terminal-running">
-            Running&nbsp;&nbsp; src/db/cache.spec.ts...
-          </div>
-
-          <div className="terminal-line terminal-normal">
-            Coverage: 87.2% statements | 81.3% branches | 89.1% lines
-          </div>
-        </div>
-      </div>
-        </>
+            <div className="pipeline-run-logs-heading">
+              <div className="pipeline-run-logs-title">
+                <TerminalIcon />
+                <h2>Pipeline</h2>
+                <span>Step logs</span>
+              </div>
+              <div className="pipeline-run-logs-status">
+                <span className={`pipeline-run-status-badge ${run.status.toLowerCase()}`}><span className="pipeline-run-status-dot" />{run.status}</span>
+                <strong>{runDurationSeconds ? formatDuration(runDurationSeconds) : "—"}</strong>
+              </div>
+            </div>
+            <div className="pipeline-run-terminal">
+              {runLogEntries.length === 0 ? <div className="terminal-line terminal-normal">No step output has been recorded yet.</div> : runLogEntries.map((entry, index) => (
+                <div key={`${entry.stepName}-${index}`} className={`terminal-line ${entry.kind === "command" ? "terminal-command" : entry.kind === "error" ? "terminal-running" : "terminal-normal"}`}>
+                  {entry.kind === "command" && <span className="terminal-prompt">$</span>}{entry.text}
+                </div>
+              ))}
+            </div>
+          </div>        </>
       )}
 
       {selectedStage && (

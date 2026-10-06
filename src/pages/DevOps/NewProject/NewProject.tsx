@@ -5,12 +5,6 @@ import { createProject } from "../../../services/projects";
 
 import "./NewProject.css";
 
-interface Project {
-  id: number | string;
-  name: string;
-  description: string;
-}
-
 const NewProject = () => {
   const navigate = useNavigate();
 
@@ -28,25 +22,10 @@ const NewProject = () => {
     setErrorMessage("");
 
     try {
-      const newProject = await createProject({
+      await createProject({
         name: projectName.trim(),
         description: description.trim(),
       });
-
-      try {
-        const existingProjects = localStorage.getItem("devops-projects");
-        const projects: Project[] = existingProjects
-          ? JSON.parse(existingProjects)
-          : [];
-
-        localStorage.setItem(
-          "devops-projects",
-          JSON.stringify([...projects, newProject])
-        );
-      } catch {
-        // Project creation succeeded on the server; local persistence is best-effort.
-      }
-
       navigate("/devops/projects");
     } catch (error) {
       setErrorMessage(

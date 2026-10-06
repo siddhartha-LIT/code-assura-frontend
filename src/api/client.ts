@@ -1,7 +1,6 @@
 import type * as T from "./types";
 
-const BASE = import.meta.env.VITE_API_BASE ?? "";
-const V1 = `${BASE}/api/v1`;
+const V1 = "/api/v1";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -49,7 +48,7 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
 const page = (offset = 0, limit = 25) => `?offset=${offset}&limit=${limit}`;
 
 export const api = {
-  health: () => request<{ status: string; service: string }>("GET", `${BASE}/health`),
+  health: () => request<{ status: string; service: string }>("GET", "/health"),
 
   listProjects: (offset = 0, limit = 25) =>
     request<T.Page<T.Project>>("GET", `${V1}/projects${page(offset, limit)}`),
@@ -76,6 +75,14 @@ export const api = {
   listRepositories: (pipelineId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.Repository>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/repositories${page(offset, limit)}`),
   getRepository: (id: T.UUID) => request<T.Repository>("GET", `${V1}/repositories/${encodeURIComponent(id)}`),
+  listBranches: (repositoryId: T.UUID) =>
+    request<string[]>("GET", `${V1}/repositories/${encodeURIComponent(repositoryId)}/branches`),
+
+  triggerOptions: () => request<T.TriggerOptions>("GET", `${V1}/ci-pipeline/triggers/options`),
+  createTrigger: (body: T.TriggerCreate) =>
+    request<T.PipelineTrigger>("POST", `${V1}/ci-pipeline/triggers/create`, body),
+  listTriggers: (pipelineId: T.UUID, offset = 0, limit = 25) =>
+    request<T.PipelineTrigger[]>("GET", `${V1}/ci-pipeline/triggers/${encodeURIComponent(pipelineId)}${page(offset, limit)}`),
 
   publishConfig: (pipelineId: T.UUID, body: T.ConfigVersionCreate) =>
     request<T.ConfigVersion>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/config-versions`, body),

@@ -22,11 +22,15 @@ import {
 
 import {
   Outlet,
+  useLocation,
   useNavigate,
   useParams,
 } from "react-router-dom";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../../../api/client";
+import { TERMINAL_STATUSES } from "../../../api/types";
+import type { Pipeline, PipelineSummary, Run } from "../../../api/types";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
 import userIcon from "../../../assets/logo/1.png";
@@ -35,137 +39,24 @@ import accountIcon from "../../../assets/logo/3.png";
 
 import "./PipelineRunLayout.css";
 
-interface Pipeline {
-  id: string;
-  name: string;
-  runId: string;
-}
-
-const projectPipelines: Record<string, Pipeline[]> = {
-  "pharmac-ai": [
-    {
-      id: "frontend",
-      name: "Frontend",
-      runId: "frontend-001",
-    },
-    {
-      id: "backend-api",
-      name: "Backend API",
-      runId: "backend-api-001",
-    },
-    {
-      id: "auth-service",
-      name: "Auth Service",
-      runId: "auth-service-001",
-    },
-    {
-      id: "data-pipeline",
-      name: "Data Pipeline",
-      runId: "data-pipeline-001",
-    },
-    {
-      id: "notification-service",
-      name: "Notification Svc",
-      runId: "notification-service-001",
-    },
-    {
-      id: "user-interface",
-      name: "User Interface",
-      runId: "user-interface-001",
-    },
-  ],
-
-  "outlet-ai": [
-    {
-      id: "frontend",
-      name: "Frontend",
-      runId: "frontend-001",
-    },
-    {
-      id: "backend-api",
-      name: "Backend API",
-      runId: "backend-api-001",
-    },
-    {
-      id: "auth-service",
-      name: "Auth Service",
-      runId: "auth-service-001",
-    },
-  ],
-
-  "finova-ai": [
-    {
-      id: "frontend",
-      name: "Frontend",
-      runId: "frontend-001",
-    },
-    {
-      id: "backend-api",
-      name: "Backend API",
-      runId: "backend-api-001",
-    },
-    {
-      id: "data-pipeline",
-      name: "Data Pipeline",
-      runId: "data-pipeline-001",
-    },
-  ],
-
-  "persona-ai": [
-    {
-      id: "frontend",
-      name: "Frontend",
-      runId: "frontend-001",
-    },
-    {
-      id: "backend-api",
-      name: "Backend API",
-      runId: "backend-api-001",
-    },
-    {
-      id: "auth-service",
-      name: "Auth Service",
-      runId: "auth-service-001",
-    },
-  ],
-
-  "bi-platform": [
-    {
-      id: "frontend",
-      name: "Frontend",
-      runId: "frontend-001",
-    },
-    {
-      id: "backend-api",
-      name: "Backend API",
-      runId: "backend-api-001",
-    },
-    {
-      id: "auth-service",
-      name: "Auth Service",
-      runId: "auth-service-001",
-    },
-    {
-      id: "data-pipeline",
-      name: "Data Pipeline",
-      runId: "data-pipeline-001",
-    },
-    {
-      id: "notification-service",
-      name: "Notification Svc",
-      runId: "notification-service-001",
-    },
-    {
-      id: "user-interface",
-      name: "User Interface",
-      runId: "user-interface-001",
-    },
-  ],
+type PipelineOption = PipelineSummary & {
+  latestRunId?: string;
+  defaultBranch?: string;
+  configuredBranch?: string;
 };
+
+export interface PipelineRunOutletContext {
+  run: Run | null;
+  isLoadingRun: boolean;
+  runError: string;
+  runActionError: string;
+  refreshRun: () => Promise<void>;
+}
 
 const PipelineRunLayout = () => {
   const { projectId, runId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isCdFlowEnabled = false;
 
   const [isPipelineDropdownOpen, setIsPipelineDropdownOpen] =
@@ -173,59 +64,113 @@ const PipelineRunLayout = () => {
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
     useState(true);
+  const [run, setRun] = useState<Run | null>(null);
+  const [currentPipeline, setCurrentPipeline] = useState<Pipeline | null>(null);
+  const [projectName, setProjectName] = useState("");
+  const [pipelines, setPipelines] = useState<PipelineOption[]>([]);
+  const [isLoadingRun, setIsLoadingRun] = useState(true);
+  const [runError, setRunError] = useState("");
+  const [runActionError, setRunActionError] = useState("");
+  const [isStartingRun, setIsStartingRun] = useState(false);
+  const autoExecutionStarted = useRef(false);
 
-  const getProjectName = () => {
-    const projects = JSON.parse(
-      localStorage.getItem("devops-projects") || "[]"
-    );
-
-    const project = projects.find(
-      (item: { id: number | string; name: string }) =>
-        String(item.id) === String(projectId)
-    );
-
-    if (project) {
-      return project.name;
-    }
-
-    const projectNames: Record<string, string> = {
-      "pharmac-ai": "Pharmac AI",
-      "outlet-ai": "Outlet AI",
-      "finova-ai": "Finova AI",
-      "persona-ai": "Persona AI",
-      "bi-platform": "BI Platform",
-    };
-
-    return projectNames[String(projectId)] || "BI Platform";
+  const refreshRun = async () => {
+    if (!runId) return;
+    const latestRun = await api.getRun(runId);
+    setRun(latestRun);
   };
 
-  const projectName = getProjectName();
+  useEffect(() => {
+    if (!runId || !projectId) return;
+    let active = true;
+    autoExecutionStarted.current = false;
+    setIsLoadingRun(true);
+    setRunError("");
 
-  /*
-   * Pipelines associated with the current project.
-   */
-  const pipelines =
-    projectPipelines[String(projectId)] ||
-    projectPipelines["bi-platform"];
+    const loadRunContext = async () => {
+      const currentRun = await api.getRun(runId);
+      const [pipeline, project, projectPipelines] = await Promise.all([
+        api.getPipeline(currentRun.pipeline_id),
+        api.getProject(projectId),
+        api.listPipelines(projectId),
+      ]);
+      const pipelineEntries = await Promise.all(projectPipelines.items.map(async (item) => {
+        const [runs, repositories, triggers] = await Promise.all([
+          api.listRuns(item.id, 0, 1),
+          api.listRepositories(item.id, 0, 1),
+          api.listTriggers(item.id, 0, 100),
+        ]);
+        return {
+          ...item,
+          latestRunId: runs.items[0]?.id,
+          defaultBranch: repositories.items[0]?.default_branch,
+          configuredBranch: triggers.find((trigger) => trigger.enabled)?.branch,
+        };
+      }));
+      if (!active) return;
+      setRun(currentRun);
+      setCurrentPipeline(pipeline);
+      setProjectName(project.name);
+      setPipelines(pipelineEntries);
+    };
 
-  /*
-   * Find the currently selected pipeline from the run ID.
-   *
-   * Example:
-   * frontend-001
-   * backend-api-001
-   */
-  const selectedPipeline =
-    pipelines.find((pipeline) => pipeline.runId === runId) ||
-    pipelines.find((pipeline) => pipeline.id === "backend-api") ||
-    pipelines[0];
+    loadRunContext()
+      .catch((error: unknown) => {
+        if (active) setRunError(error instanceof Error ? error.message : "Unable to load this pipeline run.");
+      })
+      .finally(() => {
+        if (active) setIsLoadingRun(false);
+      });
 
-  const handlePipelineSelect = (pipeline: Pipeline) => {
+    return () => { active = false; };
+  }, [projectId, runId]);
+
+  useEffect(() => {
+    if (!run || TERMINAL_STATUSES.includes(run.status)) return;
+    const interval = window.setInterval(() => {
+      void api.getRun(run.id).then(setRun).catch(() => {
+        // Ignore transient polling failures; the next poll can recover.
+      });
+    }, 1500);
+    return () => window.clearInterval(interval);
+  }, [run?.id, run?.status]);
+
+  useEffect(() => {
+    const shouldAutoExecute = (location.state as { autoExecute?: boolean } | null)?.autoExecute;
+    if (!shouldAutoExecute || !runId || run?.id !== runId || run.status !== "PENDING" || autoExecutionStarted.current) return;
+    autoExecutionStarted.current = true;
+    void api.executeRun(run.id).catch((error: unknown) => {
+      setRunActionError(error instanceof Error ? error.message : "Unable to execute this run.");
+    });
+  }, [location.state, run]);
+
+  const startPipelineRun = async (pipeline: PipelineOption) => {
+    if (!pipeline.current_config_version_id || isStartingRun) return;
+    setIsStartingRun(true);
+    setRunActionError("");
+    try {
+      const createdRun = await api.createRun(pipeline.id, {
+        ...((pipeline.configuredBranch ?? pipeline.defaultBranch ?? (pipeline.id === currentPipeline?.id ? run?.source_branch : undefined))
+          ? { source_branch: pipeline.configuredBranch ?? pipeline.defaultBranch ?? (pipeline.id === currentPipeline?.id ? run?.source_branch : undefined) }
+          : {}),
+        trigger_type: "manual",
+      });
+      setIsPipelineDropdownOpen(false);
+      navigate(`/devops/projects/${projectId}/run/${createdRun.id}`, { state: { autoExecute: true } });
+    } catch (error) {
+      setRunActionError(error instanceof Error ? error.message : "Unable to start a pipeline run.");
+    } finally {
+      setIsStartingRun(false);
+    }
+  };
+
+  const handlePipelineSelect = (pipeline: PipelineOption) => {
     setIsPipelineDropdownOpen(false);
-
-    navigate(
-      `/devops/projects/${projectId}/run/${pipeline.runId}`
-    );
+    if (pipeline.latestRunId) {
+      navigate(`/devops/projects/${projectId}/run/${pipeline.latestRunId}`);
+    } else {
+      void startPipelineRun(pipeline);
+    }
   };
 
   const handleHomeClick = () => {
@@ -409,7 +354,7 @@ const PipelineRunLayout = () => {
                 )
               }
             >
-              <span>{selectedPipeline.name}</span>
+              <span>{currentPipeline?.name ?? ""}</span>
 
               <ChevronDown
                 size={13}
@@ -424,7 +369,7 @@ const PipelineRunLayout = () => {
                     key={pipeline.id}
                     type="button"
                     className={`pipeline-run-pipeline-option ${
-                      pipeline.id === selectedPipeline.id
+                      pipeline.id === currentPipeline?.id
                         ? "pipeline-run-pipeline-option-active"
                         : ""
                     }`}
@@ -434,7 +379,7 @@ const PipelineRunLayout = () => {
                   >
                     <span>{pipeline.name}</span>
 
-                    {pipeline.id === selectedPipeline.id && (
+                    {pipeline.id === currentPipeline?.id && (
                       <span className="pipeline-run-pipeline-check">
                         ✓
                       </span>
@@ -448,19 +393,20 @@ const PipelineRunLayout = () => {
           <ChevronRight size={13} />
 
           <strong>
-            Run #{selectedPipeline.runId}
+            Run #{runId}
           </strong>
         </div>
 
         {/* Actions */}
         <div className="pipeline-run-subheader-actions">
           <span className="pipeline-run-updated">
-            Updated 2m ago
+            {run ? `Created ${new Date(run.created_at).toLocaleString()}` : ""}
           </span>
 
           <button
             type="button"
             className="pipeline-run-refresh-button"
+            onClick={() => void refreshRun().catch((error: unknown) => setRunActionError(error instanceof Error ? error.message : "Unable to refresh this run."))}
           >
             <RefreshCw
               size={14}
@@ -473,6 +419,8 @@ const PipelineRunLayout = () => {
           <button
             type="button"
             className="pipeline-run-run-button"
+            onClick={() => currentPipeline && void startPipelineRun(currentPipeline)}
+            disabled={isLoadingRun || isStartingRun || !currentPipeline?.current_config_version_id}
           >
             <Play
               size={13}
@@ -480,9 +428,10 @@ const PipelineRunLayout = () => {
               fill="currentColor"
             />
 
-            <span>Run Pipeline</span>
+            <span>{isStartingRun ? "Starting..." : "Run Pipeline"}</span>
           </button>
         </div>
+        {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
       </div>
 
       {/* ================= BODY ================= */}
@@ -664,7 +613,7 @@ const PipelineRunLayout = () => {
         {/* ================= CONTENT ================= */}
         <main className="pipeline-run-main">
           <div className="pipeline-run-content">
-            <Outlet />
+            {runError ? <p role="alert">{runError}</p> : isLoadingRun ? <p>Loading run...</p> : <Outlet context={{ run, isLoadingRun, runError, runActionError, refreshRun }} />}
           </div>
         </main>
       </div>

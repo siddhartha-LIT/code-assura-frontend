@@ -6,6 +6,7 @@ import {
   Circle,
   GitBranch,
   MoreHorizontal,
+  Play,
   Plus,
   Settings,
 } from "lucide-react";
@@ -18,12 +19,13 @@ import {
 } from "react-router-dom";
 
 import { api } from "../../../api/client";
-import type { PipelineSummary, Project, Repository, RunSummary } from "../../../api/types";
+import type { PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
 
 import "./ProjectDetails.css";
 
 interface PipelineData {
   repositories: Repository[];
+  triggers: PipelineTrigger[];
   latestRun?: RunSummary;
 }
 
@@ -39,6 +41,8 @@ const ProjectDetails = () => {
   const [pipelineData, setPipelineData] = useState<Record<string, PipelineData>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  const [startingPipelineId, setStartingPipelineId] = useState("");
+  const [runError, setRunError] = useState("");
 
   useEffect(() => {
     if (!projectId) return;
@@ -47,13 +51,15 @@ const ProjectDetails = () => {
     api.getProject(projectId)
       .then(async (loadedProject) => {
         const entries = await Promise.all(loadedProject.pipelines.map(async (pipeline) => {
-          const [repositoriesResult, runsResult] = await Promise.allSettled([
+          const [repositoryPage, runsPage, triggers] = await Promise.all([
             api.listRepositories(pipeline.id),
             api.listRuns(pipeline.id, 0, 1),
+            api.listTriggers(pipeline.id, 0, 100),
           ]);
           return [pipeline.id, {
-            repositories: repositoriesResult.status === "fulfilled" ? repositoriesResult.value.items : [],
-            latestRun: runsResult.status === "fulfilled" ? runsResult.value.items[0] : undefined,
+            repositories: repositoryPage.items,
+            triggers,
+            latestRun: runsPage.items[0],
           }] as const;
         }));
 
@@ -92,6 +98,28 @@ const ProjectDetails = () => {
     navigate(
       `/devops/projects/${projectId}/run/${runId}`
     );
+  };
+
+  const handleRunPipeline = async (pipeline: PipelineSummary) => {
+    if (!pipeline.current_config_version_id || startingPipelineId) return;
+    setStartingPipelineId(pipeline.id);
+    setRunError("");
+    try {
+      const pipelineInfo = pipelineData[pipeline.id];
+      const latestRepository = pipelineInfo?.repositories[0];
+      const configuredBranch = pipelineInfo?.triggers.find((trigger) => trigger.enabled)?.branch;
+      const run = await api.createRun(pipeline.id, {
+        ...((configuredBranch ?? latestRepository?.default_branch) ? { source_branch: configuredBranch ?? latestRepository?.default_branch } : {}),
+        trigger_type: "manual",
+      });
+      navigate(`/devops/projects/${projectId}/run/${run.id}`, {
+        state: { autoExecute: true },
+      });
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : "Unable to start the pipeline run.");
+    } finally {
+      setStartingPipelineId("");
+    }
   };
 
   if (!projectId) {
@@ -266,18 +294,19 @@ const ProjectDetails = () => {
                 return (
                 <tr
                   key={pipeline.id}
-                  onClick={() =>
-                    latestRun && handlePipelineClick(latestRun.id)
-                  }
-                  role={latestRun ? "button" : undefined}
-                  tabIndex={latestRun ? 0 : undefined}
+                  onClick={() => latestRun
+                    ? handlePipelineClick(latestRun.id)
+                    : pipeline.current_config_version_id && handleRunPipeline(pipeline)}
+                  role={latestRun || pipeline.current_config_version_id ? "button" : undefined}
+                  tabIndex={latestRun || pipeline.current_config_version_id ? 0 : undefined}
                   onKeyDown={(event) => {
-                    if (latestRun && (
+                    if ((latestRun || pipeline.current_config_version_id) && (
                       event.key === "Enter" ||
                       event.key === " "
                     )) {
                       event.preventDefault();
-                      handlePipelineClick(latestRun.id);
+                      if (latestRun) handlePipelineClick(latestRun.id);
+                      else void handleRunPipeline(pipeline);
                     }
                   }}
                 >
@@ -362,15 +391,16 @@ const ProjectDetails = () => {
                       <button
                         type="button"
                         className="pipeline-action-button"
-                        aria-label={`View ${pipeline.name}`}
+                        aria-label={latestRun ? `View ${pipeline.name}` : `Run ${pipeline.name}`}
                         onClick={(event) => {
                           event.stopPropagation();
 
                           if (latestRun) handlePipelineClick(latestRun.id);
+                          else void handleRunPipeline(pipeline);
                         }}
-                        disabled={!latestRun}
+                        disabled={startingPipelineId === pipeline.id || (!latestRun && !pipeline.current_config_version_id)}
                       >
-                        <Eye size={16} />
+                        {latestRun ? <Eye size={16} /> : <Play size={16} />}
                       </button>
 
                       <button
@@ -397,6 +427,7 @@ const ProjectDetails = () => {
 
           </table>
         </div>
+        {runError && <p role="alert" className="pipeline-api-error">{runError}</p>}
       </section>
     </div>
   );

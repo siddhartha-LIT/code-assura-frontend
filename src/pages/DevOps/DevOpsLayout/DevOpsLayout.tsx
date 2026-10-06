@@ -18,12 +18,13 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
 import userIcon from "../../../assets/logo/1.png";
 import settingsIcon from "../../../assets/logo/2.png";
 import accountIcon from "../../../assets/logo/3.png";
+import { api } from "../../../api/client";
 
 import "../DevOps/DevOps.css";
 
@@ -36,55 +37,25 @@ const DevOpsLayout = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
     useState(true);
 
-  /* =========================================================
-     PROJECT NAME
-  ========================================================= */
+  const [projectName, setProjectName] = useState("");
 
-  const getProjectName = () => {
+  useEffect(() => {
     if (!projectId) {
-      return "";
+      setProjectName("");
+      return;
     }
 
-    // Projects created from the New Project screen
-    const storedProjects =
-      localStorage.getItem("devops-projects");
+    let active = true;
+    api.getProject(projectId)
+      .then((project) => {
+        if (active) setProjectName(project.name);
+      })
+      .catch(() => {
+        if (active) setProjectName("");
+      });
 
-    if (storedProjects) {
-      try {
-        const projects = JSON.parse(storedProjects);
-
-        const project = projects.find(
-          (item: {
-            id: number | string;
-            name: string;
-          }) =>
-            String(item.id) === String(projectId)
-        );
-
-        if (project) {
-          return project.name;
-        }
-      } catch (error) {
-        console.error(
-          "Unable to read project information:",
-          error
-        );
-      }
-    }
-
-    // Existing projects displayed on the Projects screen
-    const projectNames: Record<string, string> = {
-      "pharmac-ai": "Pharmac AI",
-      "outlet-ai": "Outlet AI",
-      "finova-ai": "Finova AI",
-      "persona-ai": "Persona AI",
-    };
-
-    return (
-      projectNames[projectId] ||
-      "BI Platform project"
-    );
-  };
+    return () => { active = false; };
+  }, [projectId]);
 
   /* =========================================================
      PAGE TITLE
@@ -126,8 +97,6 @@ const DevOpsLayout = () => {
   const configurationMode =
     searchParams.get("mode") || "ci";
 
-  const projectName = getProjectName();
-
   /* =========================================================
      CONFIGURATION PAGE TITLE
   ========================================================= */
@@ -154,7 +123,7 @@ const DevOpsLayout = () => {
           </span>
 
           <span>
-            {projectName || "BI Platform project"}
+            {projectName}
           </span>
 
           <span className="account-breadcrumb-separator">

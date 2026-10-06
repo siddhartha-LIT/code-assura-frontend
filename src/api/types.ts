@@ -103,6 +103,36 @@ export interface Repository {
   created_at: ISODate;
 }
 
+export type TriggerType = "push" | "pull_request" | "webhook" | "manual" | "schedule";
+export interface TriggerOptions {
+  trigger_types: TriggerType[];
+  content_types: string[];
+}
+export interface TriggerCreate {
+  pipeline_id: UUID;
+  repository_id: UUID;
+  trigger_type: TriggerType;
+  branch: string;
+  webhook_name?: string;
+  webhook_url?: string;
+  secret_token?: string | null;
+  content_type?: string;
+  enabled?: boolean;
+}
+export interface PipelineTrigger {
+  id: UUID;
+  pipeline_id: UUID;
+  repository_id: UUID;
+  trigger_type: TriggerType;
+  branch: string;
+  webhook_name: string;
+  webhook_url: string;
+  secret_configured: boolean;
+  content_type: string;
+  enabled: boolean;
+  created_at: ISODate;
+}
+
 export type DefinitionMode = "STANDARD_TEMPLATE" | "ADVANCED_DEVOPS_YAML";
 export interface CommandOperationInput {
   type: "command";

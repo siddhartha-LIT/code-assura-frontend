@@ -10,6 +10,7 @@ import {
   Database,
   Globe,
   GitBranch,
+  GitPullRequest,
   Layers,
   Loader2,
   Package,
@@ -27,6 +28,7 @@ import {
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { LucideIcon } from "lucide-react";
 
 import { api } from "../../../api/client";
 import type {
@@ -34,15 +36,28 @@ import type {
   ComponentFramework,
   ComponentOptions,
   ComponentType,
+  Component,
   DatabaseType,
   MigrationTool,
+  Credential,
+  PipelineTrigger,
+  Repository,
+  TriggerOptions,
+  TriggerType,
+  Pipeline,
 } from "../../../api/types";
 
 import "./PipelineConfiguration.css";
 
 type PipelineStep = 1 | 2 | 3;
 
-const isTriggerStageEnabled = () => false;
+const triggerPresentation: Record<TriggerType, { label: string; description: string; icon: LucideIcon }> = {
+  push: { label: "Push", description: "Trigger on code push", icon: GitBranch },
+  pull_request: { label: "Pull Request", description: "Trigger on PR events", icon: GitPullRequest },
+  webhook: { label: "Webhook", description: "Trigger via HTTP", icon: Globe },
+  manual: { label: "Manual", description: "Trigger manually", icon: ArrowRight },
+  schedule: { label: "Schedule", description: "Trigger on a schedule", icon: Clock3 },
+};
 
 const Toggle = ({
   checked,
@@ -1650,6 +1665,8 @@ const PipelineConfiguration = () => {
     useState<PipelineStep>(1);
 
   const [componentOptions, setComponentOptions] = useState<ComponentOptions | null>(null);
+  const [savedComponent, setSavedComponent] = useState<Component | null>(null);
+  const [pipelineDetails, setPipelineDetails] = useState<Pipeline | null>(null);
   const [componentType, setComponentType] = useState<ComponentType>("backend");
   const [language, setLanguage] = useState<ComponentLanguage>("python");
   const [framework, setFramework] = useState<ComponentFramework | "">("");
@@ -1658,9 +1675,13 @@ const PipelineConfiguration = () => {
   const [languageVersion, setLanguageVersion] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [apiError, setApiError] = useState("");
-
-  const [credentialsOpen, setCredentialsOpen] =
-    useState(false);
+  const [credentials, setCredentials] = useState<Credential[]>([]);
+  const [repository, setRepository] = useState<Repository | null>(null);
+  const [branchOptions, setBranchOptions] = useState<string[]>([]);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
+  const [triggerOptions, setTriggerOptions] = useState<TriggerOptions | null>(null);
+  const [pipelineTriggers, setPipelineTriggers] = useState<PipelineTrigger[]>([]);
+  const [selectedContentType, setSelectedContentType] = useState("");
 
   const [credentialsModalOpen, setCredentialsModalOpen] =
     useState(false);
@@ -1680,11 +1701,12 @@ const PipelineConfiguration = () => {
   const [validationState, setValidationState] =
     useState<"idle" | "validating" | "success">("idle");
 
-  // Trigger and webhook configuration is paused until the backend supports it.
-  const [selectedTrigger, setSelectedTrigger] = useState<"Push" | "Pull Request" | "Webhook" | "Manual" | "Schedule">("Webhook");
+  const [selectedTrigger, setSelectedTrigger] = useState<TriggerType | "">("");
+  const [selectedBranch, setSelectedBranch] = useState("");
   const [webhookEnabled, setWebhookEnabled] = useState(true);
-  const [webhookName, setWebhookName] = useState("github-webhook");
-  const [secretToken, setSecretToken] = useState("••••••••••••••••••••••••");
+  const [webhookName, setWebhookName] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [secretToken, setSecretToken] = useState("");
   const [showSecretToken, setShowSecretToken] = useState(false);
 
   const [username, setUsername] =
@@ -1700,12 +1722,13 @@ const PipelineConfiguration = () => {
     useState("");
 
   const [savedCredentialId, setSavedCredentialId] = useState("");
-  const [repositoryConnected, setRepositoryConnected] = useState(false);
+  const [usernameIsSecret, setUsernameIsSecret] = useState(false);
 
   const [secretText, setSecretText] =
     useState("");
 
   useEffect(() => {
+    if (configurationMode !== "ci") return;
     api.componentOptions()
       .then((options) => {
         setComponentOptions(options);
@@ -1721,6 +1744,102 @@ const PipelineConfiguration = () => {
         setApiError(error instanceof Error ? error.message : "Unable to load component options.");
       });
   }, []);
+
+  useEffect(() => {
+    if (configurationMode !== "ci" || !pipelineId) return;
+    let active = true;
+
+    Promise.all([
+      api.getPipeline(pipelineId),
+      api.listComponents(pipelineId),
+    ])
+      .then(([pipeline, components]) => {
+        if (!active) return;
+        setPipelineDetails(pipeline);
+        setSavedComponent(components[0] ?? null);
+      })
+      .catch((error: unknown) => {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load pipeline configuration.");
+      });
+
+    api.listCredentials(pipelineId)
+      .then((page) => {
+        if (active) setCredentials(page.items.filter((credential) => credential.provider === "github"));
+      })
+      .catch((error: unknown) => {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load credentials.");
+      });
+
+    api.listRepositories(pipelineId)
+      .then((page) => {
+        const existingRepository = page.items[0];
+        if (!active || !existingRepository) return;
+        setRepository(existingRepository);
+        setRepositoryUrl(existingRepository.repository_url);
+        setSavedCredentialId(existingRepository.credential_id);
+        setRepositoryCredential(existingRepository.credential_id);
+        setValidationState("success");
+      })
+      .catch((error: unknown) => {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load repositories.");
+      });
+
+    return () => { active = false; };
+  }, [pipelineId]);
+
+  useEffect(() => {
+    if (!repository) return;
+    const credential = credentials.find((item) => item.id === repository.credential_id);
+    if (credential) setRepositoryCredential(credential.credential_name);
+  }, [credentials, repository]);
+
+  useEffect(() => {
+    if (configurationMode !== "ci" || currentStep !== 3 || !pipelineId || !repository?.id) return;
+    let active = true;
+    setIsLoadingBranches(true);
+
+    api.listBranches(repository.id)
+      .then((branches) => {
+        if (!active) return;
+        setBranchOptions(branches);
+        setSelectedBranch((current) =>
+          branches.includes(current)
+            ? current
+            : branches.includes(repository.default_branch)
+              ? repository.default_branch
+              : ""
+        );
+      })
+      .catch((error: unknown) => {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load repository branches.");
+      })
+      .finally(() => {
+        if (active) setIsLoadingBranches(false);
+      });
+
+    Promise.all([
+      api.triggerOptions(),
+      api.listTriggers(pipelineId, 0, 100),
+    ])
+      .then(([options, triggers]) => {
+        if (!active) return;
+        const existingTrigger = triggers.find((trigger) => trigger.repository_id === repository.id);
+        setTriggerOptions(options);
+        setPipelineTriggers(triggers);
+        setSelectedContentType((current) => options.content_types.includes(current) ? current : (options.content_types[0] ?? ""));
+        setSelectedTrigger((current) =>
+          options.trigger_types.includes(current as TriggerType)
+            ? current
+            : existingTrigger?.trigger_type ?? options.trigger_types[0] ?? ""
+        );
+        if (existingTrigger) setSelectedBranch(existingTrigger.branch);
+      })
+      .catch((error: unknown) => {
+        if (active) setApiError(error instanceof Error ? error.message : "Unable to load trigger options.");
+      });
+
+    return () => { active = false; };
+  }, [configurationMode, currentStep, pipelineId, repository?.id]);
 
   const handleSaveAndNext = () => {
     void saveCurrentStep();
@@ -1738,7 +1857,7 @@ const PipelineConfiguration = () => {
         if (!componentOptions || !framework) {
           throw new Error("Component options are still loading or incomplete.");
         }
-        await api.createComponent({
+        const createdComponent = await api.createComponent({
           pipeline_id: pipelineId,
           component: componentType,
           language,
@@ -1748,41 +1867,87 @@ const PipelineConfiguration = () => {
           migration_tool: migrationTool,
           language_version: languageVersion,
         });
+        setSavedComponent(createdComponent);
         setCurrentStep(2);
         return;
       }
 
-      if (!credentialId.trim() || !username.trim() || (!password && !savedCredentialId)) {
-        throw new Error("Enter a credential name, GitHub username, and personal access token.");
-      }
-      if (!repositoryUrl.trim()) {
-        throw new Error("Enter the GitHub repository HTTPS URL.");
+      if (currentStep === 2) {
+        if (!savedCredentialId && (!credentialId.trim() || !username.trim() || !password)) {
+          throw new Error("Enter a credential name, GitHub username, and personal access token, or select an existing credential.");
+        }
+        if (!repositoryUrl.trim()) {
+          throw new Error("Enter the GitHub repository HTTPS URL.");
+        }
+
+        let selectedCredentialId = savedCredentialId;
+        if (!selectedCredentialId) {
+          const credential = await api.createCredential(pipelineId, {
+            credential_name: credentialId.trim(),
+            provider: "github",
+            username: username.trim(),
+            pat_token: password,
+            description: credentialDescription.trim(),
+            username_is_secret: usernameIsSecret,
+          });
+          selectedCredentialId = credential.id;
+          setSavedCredentialId(credential.id);
+          setCredentials((items) => [...items, credential]);
+          setRepositoryCredential(credential.id);
+          setPassword("");
+        }
+
+        let connectedRepository = repository;
+        if (!connectedRepository) {
+          connectedRepository = await api.createRepository(pipelineId, {
+            provider: "github",
+            credential_id: selectedCredentialId,
+            repository_url: repositoryUrl.trim(),
+          });
+          setRepository(connectedRepository);
+          setRepositoryUrl(connectedRepository.repository_url);
+        }
+
+        setCurrentStep(3);
+        return;
       }
 
-      let savedCredential = savedCredentialId;
-      if (!savedCredential) {
-        const credential = await api.createCredential(pipelineId, {
-          credential_name: credentialId.trim(),
-          provider: "github",
-          username: username.trim(),
-          pat_token: password,
-          description: credentialDescription.trim(),
-        });
-        savedCredential = credential.id;
-        setSavedCredentialId(credential.id);
-        setPassword("");
+      if (!repository?.id) {
+        throw new Error("Connect a repository before configuring triggers.");
       }
-      if (!repositoryConnected) {
-        const repository = await api.createRepository(pipelineId, {
-          provider: "github",
-          credential_id: savedCredential,
-          repository_url: repositoryUrl.trim(),
-        });
-        setRepositoryUrl(repository.repository_url);
-        setRepositoryConnected(true);
+      if (!selectedBranch) {
+        throw new Error("Select a repository branch before continuing.");
       }
+      if (!selectedTrigger) {
+        throw new Error("Select a trigger type before continuing.");
+      }
+
+      if (!pipelineTriggers.some((trigger) => trigger.repository_id === repository.id && trigger.branch === selectedBranch && trigger.trigger_type === selectedTrigger)) {
+        if (selectedTrigger === "webhook" && !webhookName.trim()) {
+          throw new Error("Enter a name for the webhook.");
+        }
+        if (selectedTrigger === "webhook" && !webhookUrl.trim()) {
+          throw new Error("Enter the webhook URL supplied by your external system.");
+        }
+        const createdTrigger = await api.createTrigger({
+          pipeline_id: pipelineId,
+          repository_id: repository.id,
+          trigger_type: selectedTrigger,
+          branch: selectedBranch,
+          ...(selectedTrigger === "webhook" ? {
+            webhook_name: webhookName.trim(),
+            webhook_url: webhookUrl.trim(),
+            secret_token: secretToken || null,
+            content_type: selectedContentType || undefined,
+            enabled: webhookEnabled,
+          } : {}),
+        });
+        setPipelineTriggers((items) => [...items, createdTrigger]);
+      }
+
       await api.publishConfig(pipelineId, {
         definition_mode: "STANDARD_TEMPLATE",
+        schema_version: "1",
         configuration: {
           stages: [{
             id: "build",
@@ -1811,7 +1976,6 @@ const PipelineConfiguration = () => {
   };
 
   const handleCredentialAdd = () => {
-    setCredentialsOpen(false);
     setCredentialsModalOpen(true);
   };
 
@@ -1829,6 +1993,7 @@ const PipelineConfiguration = () => {
       return;
     }
     setApiError("");
+    setSavedCredentialId("");
     setRepositoryCredential(`${credentialId.trim()} (GitHub PAT)`);
     setCredentialFormOpen(false);
   };
@@ -2053,7 +2218,7 @@ const PipelineConfiguration = () => {
               <CalendarDays size={14} />
 
               <span>
-                Created 18 Dec, 2026 • 03:20 PM
+                {pipelineDetails ? `Created ${new Date(pipelineDetails.created_at).toLocaleString()}` : "Pipeline details unavailable"}
               </span>
             </div>
 
@@ -2063,11 +2228,12 @@ const PipelineConfiguration = () => {
 
           </div>
 
-          <h2>Backend</h2>
+          <h2>{savedComponent?.component ?? pipelineDetails?.name ?? "Pipeline"}</h2>
 
           <p>
-            Optimizing synthetic data generation queries
-            for model training acceleration.
+            {savedComponent
+              ? `${savedComponent.framework} · ${savedComponent.language} ${savedComponent.language_version}`
+              : pipelineDetails?.description || "Component configuration has not been saved yet."}
           </p>
 
         </section>
@@ -2115,7 +2281,7 @@ const PipelineConfiguration = () => {
                       setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
                       setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
                     }}>
-                      {(componentOptions?.components ?? ["backend", "frontend"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                      {(componentOptions?.components ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
                     </select>
                     <ChevronDown size={17} />
                   </div>
@@ -2135,7 +2301,7 @@ const PipelineConfiguration = () => {
                     setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
                     setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
                   }}>
-                    {(componentOptions?.languages_by_component[componentType] ?? ["python"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                    {(componentOptions?.languages_by_component[componentType] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                   <ChevronDown size={17} />
                 </div>
@@ -2162,7 +2328,7 @@ const PipelineConfiguration = () => {
 
                 <div className="select-field">
                   <Package size={17} />
-                  <span>{componentOptions?.artifact_types[0] ?? "oci_container"}</span>
+                  <span>{componentOptions?.artifact_types[0] ?? ""}</span>
                 </div>
               </div>
 
@@ -2174,7 +2340,7 @@ const PipelineConfiguration = () => {
                 <div className="select-field">
                   <Database size={17} />
                   <select value={database} disabled={!componentOptions} onChange={(event) => setDatabase(event.target.value as DatabaseType)}>
-                    {(componentOptions?.databases ?? ["PostgreSQL"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                    {(componentOptions?.databases ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                   <ChevronDown size={17} />
                 </div>
@@ -2188,7 +2354,7 @@ const PipelineConfiguration = () => {
                 <div className="select-field">
                   <Settings size={17} />
                   <select value={migrationTool} disabled={!componentOptions} onChange={(event) => setMigrationTool(event.target.value as MigrationTool)}>
-                    {(componentOptions?.migration_tools_by_language[language] ?? ["Alembic"]).map((item) => <option key={item} value={item}>{item}</option>)}
+                    {(componentOptions?.migration_tools_by_language[language] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                   <ChevronDown size={17} />
                 </div>
@@ -2196,7 +2362,7 @@ const PipelineConfiguration = () => {
 
               <div className="component-field">
                 <label>
-                  Language Version <span>*</span>
+                  {language === "react" ? "Node.js Version" : "Language Version"} <span>*</span>
                 </label>
 
                 <div className="select-field">
@@ -2274,89 +2440,46 @@ const PipelineConfiguration = () => {
                   <button
                     type="button"
                     className="credentials-add-button"
-                    onClick={() =>
-                      setCredentialsOpen(!credentialsOpen)
-                    }
+                    onClick={handleCredentialAdd}
                   >
                     + Add
                   </button>
-
-                  {/* Credentials dropdown */}
-                  {credentialsOpen && (
-                    <div className="credentials-dropdown">
-
-                      <div className="credentials-breadcrumb">
-                        wms » Folder
-                      </div>
-
-                      <button
-                        type="button"
-                        className="credential-option"
-                        onClick={handleCredentialAdd}
-                      >
-                        <div className="credential-option-icon">
-                          <Globe size={18} />
-                        </div>
-
-                        <div>
-                          <strong>
-                            Global
-                          </strong>
-
-                          <p>
-                            Credentials that should be
-                            available everywhere.
-                          </p>
-                        </div>
-                      </button>
-
-                      <div className="credential-section-title">
-                        System
-                      </div>
-
-                      <button
-                        type="button"
-                        className="credential-option"
-                        onClick={handleCredentialAdd}
-                      >
-                        <div className="credential-option-icon">
-                          <Globe size={18} />
-                        </div>
-
-                        <div>
-                          <strong>
-                            Global
-                          </strong>
-
-                          <p>
-                            Credentials that should be
-                            available everywhere.
-                          </p>
-                        </div>
-                      </button>
-
-                    </div>
-                  )}
-
                 </div>
 
-                <button
-                  type="button"
-                  className={`repository-select credentials-select ${
-                    credentialsOpen
-                      ? "credentials-select-open"
-                      : ""
-                  }`}
-                  onClick={() =>
-                    setCredentialsOpen(!credentialsOpen)
-                  }
-                >
-                  <span className={repositoryCredential ? "credential-selected-value" : ""}>
-                    {repositoryCredential || "none"}
-                  </span>
-
+                <div className="repository-select credentials-select">
+                  <select
+                    value={savedCredentialId || (repositoryCredential ? "__pending__" : "")}
+                    onChange={(event) => {
+                      const selectedId = event.target.value;
+                      if (selectedId === "__pending__") {
+                        setSavedCredentialId("");
+                        return;
+                      }
+                      const selectedCredential = credentials.find((item) => item.id === selectedId);
+                      setSavedCredentialId(selectedId);
+                      setRepositoryCredential(selectedCredential?.credential_name ?? "");
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      border: 0,
+                      outline: 0,
+                      appearance: "none",
+                      background: "transparent",
+                      color: savedCredentialId || repositoryCredential ? "#172033" : "#8292a7",
+                      font: "inherit",
+                    }}
+                  >
+                    <option value="">none</option>
+                    {repositoryCredential && !savedCredentialId && (
+                      <option value="__pending__">{repositoryCredential}</option>
+                    )}
+                    {credentials.map((credential) => (
+                      <option key={credential.id} value={credential.id}>{credential.credential_name}</option>
+                    ))}
+                  </select>
                   <ChevronDown size={17} />
-                </button>
+                </div>
 
                 <div className="credentials-warning">
                   <span className="warning-icon">
@@ -2390,7 +2513,9 @@ const PipelineConfiguration = () => {
                     onChange={(event) => {
                       setRepositoryUrl(event.target.value);
                       setValidationState("idle");
-                      setRepositoryConnected(false);
+                      setRepository(null);
+                      setBranchOptions([]);
+                      setSelectedBranch("");
                     }}
                   />
 
@@ -2459,8 +2584,7 @@ const PipelineConfiguration = () => {
         {/* =================================================
             STEP 3 — TRIGGERS
         ================================================= */}
-        {/* Trigger/webhook configuration is paused: the backend has no trigger endpoint yet. */}
-        {isTriggerStageEnabled() && currentStep === 3 && (
+        {currentStep === 3 && (
           <section className="trigger-config-card">
 
             <div className="config-card-heading">
@@ -2482,6 +2606,36 @@ const PipelineConfiguration = () => {
 
             </div>
 
+            <div className="trigger-branch-field repository-field">
+              <label htmlFor="trigger-branch">Branch</label>
+              <div className="select-field">
+                <select
+                  id="trigger-branch"
+                  value={selectedBranch}
+                  disabled={isLoadingBranches || !repository?.id}
+                  onChange={(event) => setSelectedBranch(event.target.value)}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    color: selectedBranch ? "#172033" : "#8292a7",
+                    font: "inherit",
+                    appearance: "none",
+                    cursor: "pointer",
+                    paddingRight: 28,
+                  }}
+                >
+                  <option value="" disabled>
+                    {isLoadingBranches ? "Loading branches..." : "Select branch"}
+                  </option>
+                  {branchOptions.map((branch) => <option key={branch} value={branch}>{branch}</option>)}
+                </select>
+                <ChevronDown size={16} aria-hidden="true" />
+              </div>
+            </div>
+
             <div className="trigger-inner-card">
 
               <div className="trigger-type-label">
@@ -2489,96 +2643,28 @@ const PipelineConfiguration = () => {
               </div>
 
               <div className="trigger-type-list">
-
-                <button
-                  type="button"
-                  className={`trigger-type-option ${
-                    selectedTrigger === "Push"
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() => setSelectedTrigger("Push")}
-                >
-                  <GitBranch size={18} />
-                  <div>
-                    <strong>Push</strong>
-                    <span>Trigger on code push</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className={`trigger-type-option ${
-                    selectedTrigger === "Pull Request"
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() =>
-                    setSelectedTrigger("Pull Request")
-                  }
-                >
-                  <GitBranch size={18} />
-                  <div>
-                    <strong>Pull Request</strong>
-                    <span>Trigger on PR events</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className={`trigger-type-option ${
-                    selectedTrigger === "Webhook"
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() => setSelectedTrigger("Webhook")}
-                >
-                  <Globe size={18} />
-                  <div>
-                    <strong>Webhook</strong>
-                    <span>Trigger via HTTP</span>
-                  </div>
-
-                  {selectedTrigger === "Webhook" && (
-                    <Check size={16} className="trigger-selected-check" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className={`trigger-type-option ${
-                    selectedTrigger === "Manual"
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() => setSelectedTrigger("Manual")}
-                >
-                  <ArrowRight size={18} />
-                  <div>
-                    <strong>Manual</strong>
-                    <span>Trigger manually</span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className={`trigger-type-option ${
-                    selectedTrigger === "Schedule"
-                      ? "selected"
-                      : ""
-                  }`}
-                  onClick={() => setSelectedTrigger("Schedule")}
-                >
-                  <Clock3 size={18} />
-                  <div>
-                    <strong>Schedule</strong>
-                    <span>Trigger on a schedule</span>
-                  </div>
-                </button>
-
+                {(triggerOptions?.trigger_types ?? []).map((triggerType) => {
+                  const presentation = triggerPresentation[triggerType];
+                  const TriggerIcon = presentation.icon;
+                  return (
+                    <button
+                      key={triggerType}
+                      type="button"
+                      className={`trigger-type-option ${selectedTrigger === triggerType ? "selected" : ""}`}
+                      onClick={() => setSelectedTrigger(triggerType)}
+                    >
+                      <TriggerIcon size={18} />
+                      <div>
+                        <strong>{presentation.label}</strong>
+                        <span>{presentation.description}</span>
+                      </div>
+                      {selectedTrigger === triggerType && <Check size={16} className="trigger-selected-check" />}
+                    </button>
+                  );
+                })}
               </div>
 
-              {selectedTrigger === "Webhook" && (
+              {selectedTrigger === "webhook" && (
                 <div className="webhook-config-card">
 
                   <div className="webhook-heading">
@@ -2644,18 +2730,15 @@ const PipelineConfiguration = () => {
                     <div className="webhook-input-action">
                       <input
                         type="text"
-                        readOnly
-                        value="https://cicd.zeebra.company/api/webhooks/pipeline/abc123def456"
+                        value={webhookUrl}
+                        onChange={(event) => setWebhookUrl(event.target.value)}
                       />
 
                       <button
                         type="button"
                         className="webhook-secondary-button"
-                        onClick={() =>
-                          navigator.clipboard?.writeText(
-                            "https://cicd.zeebra.company/api/webhooks/pipeline/abc123def456"
-                          )
-                        }
+                        onClick={() => webhookUrl && void navigator.clipboard?.writeText(webhookUrl)}
+                        disabled={!webhookUrl}
                       >
                         <Check size={14} />
                         Copy
@@ -2676,12 +2759,9 @@ const PipelineConfiguration = () => {
                     <div className="webhook-input-action">
                       <div className="webhook-secret-input">
                         <input
-                          type="text"
-                          value={
-                            showSecretToken
-                              ? "github-webhook-secret-token"
-                              : secretToken
-                          }
+                          type={showSecretToken ? "text" : "password"}
+                          value={secretToken}
+                          placeholder="••••••••••••••••••••••••"
                           onChange={(event) =>
                             setSecretToken(event.target.value)
                           }
@@ -2725,7 +2805,13 @@ const PipelineConfiguration = () => {
                     </label>
 
                     <div className="webhook-select">
-                      <span>application/json</span>
+                      <select
+                        value={selectedContentType}
+                        onChange={(event) => setSelectedContentType(event.target.value)}
+                        style={{ flex: 1, minWidth: 0, border: 0, outline: 0, appearance: "none", background: "transparent", color: "inherit", font: "inherit" }}
+                      >
+                        {(triggerOptions?.content_types ?? []).map((contentType) => <option key={contentType} value={contentType}>{contentType}</option>)}
+                      </select>
                       <ChevronDown size={17} />
                     </div>
 
@@ -2748,7 +2834,7 @@ const PipelineConfiguration = () => {
 `{
   "event": "push",
   "repository": "zeebra/backend-service",
-  "ref": "refs/heads/main",
+  "ref": "refs/heads/<branch-name>",
   "commit": "a1b2c3d4e5f6",
   "sender": "developer@example.com"
 }`
@@ -2762,7 +2848,7 @@ const PipelineConfiguration = () => {
                     <pre>{`{
   "event": "push",
   "repository": "zeebra/backend-service",
-  "ref": "refs/heads/main",
+  "ref": "refs/heads/<branch-name>",
   "commit": "a1b2c3d4e5f6",
   "sender": "developer@example.com"
 }`}</pre>
@@ -2771,11 +2857,11 @@ const PipelineConfiguration = () => {
                 </div>
               )}
 
-              {selectedTrigger !== "Webhook" && (
+              {selectedTrigger && selectedTrigger !== "webhook" && (
                 <div className="trigger-placeholder-card">
-                  <strong>{selectedTrigger} Trigger</strong>
+                  <strong>{triggerPresentation[selectedTrigger].label} Trigger</strong>
                   <p>
-                    Configure the {selectedTrigger.toLowerCase()} trigger
+                    Configure the {triggerPresentation[selectedTrigger].label.toLowerCase()} trigger
                     settings here.
                   </p>
                 </div>
@@ -2808,7 +2894,7 @@ const PipelineConfiguration = () => {
             <span>
               {isSaving
                 ? "Saving..."
-                : currentStep === 2
+                : currentStep === 3
                 ? "Save and create CI pipeline"
                 : "Save and Next"}
             </span>
@@ -2818,7 +2904,7 @@ const PipelineConfiguration = () => {
 
         </div>
 
-        {apiError && currentStep === 2 && (
+        {apiError && currentStep >= 2 && (
           <p role="alert" className="pipeline-api-error">{apiError}</p>
         )}
 
@@ -3062,7 +3148,11 @@ const PipelineConfiguration = () => {
                 </p>
 
                 <label className="secret-checkbox-row">
-                  <input type="checkbox" />
+                  <input
+                    type="checkbox"
+                    checked={usernameIsSecret}
+                    onChange={(event) => setUsernameIsSecret(event.target.checked)}
+                  />
                   <span>Treat username as secret</span>
                   <span className="field-help">?</span>
                 </label>
