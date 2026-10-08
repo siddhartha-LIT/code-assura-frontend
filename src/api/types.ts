@@ -54,6 +54,7 @@ export interface ComponentOptions {
   migration_tools_by_language: Record<ComponentLanguage, MigrationTool[]>;
   language_versions_by_language: Record<ComponentLanguage, string[]>;
   default_language_versions: Record<ComponentLanguage, string>;
+  default_dockerfile_directory?: string;
 }
 export interface ComponentCreate {
   pipeline_id: UUID;
@@ -64,6 +65,7 @@ export interface ComponentCreate {
   database: DatabaseType;
   migration_tool: MigrationTool;
   language_version?: string | null;
+  dockerfile_directory: string;
 }
 export interface Component extends Omit<ComponentCreate, "language_version"> {
   id: UUID;

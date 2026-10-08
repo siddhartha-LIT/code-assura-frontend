@@ -401,6 +401,28 @@
   font: inherit;
 }
 
+.select-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.select-field input::placeholder {
+  color: #8a9bb1;
+}
+
+.component-field-help {
+  margin: 5px 0 0;
+  color: #71839b;
+  font-size: 10px;
+}
+
 .pipeline-api-error {
   margin: 12px 0 0;
   color: #b42318;

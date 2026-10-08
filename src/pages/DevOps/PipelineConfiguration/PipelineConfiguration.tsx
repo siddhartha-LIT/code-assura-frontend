@@ -61,6 +61,14 @@ const generateWebhookSecret = () => Array.from(
   (value) => value.toString(16).padStart(2, "0"),
 ).join("");
 
+const validateDockerfileDirectory = (value: string) => {
+  if (!value) return "Enter a Dockerfile directory.";
+  if (/^[A-Za-z]:/.test(value)) return "Dockerfile directory cannot be a Windows drive path.";
+  if (value.startsWith("/") || value.startsWith("\\")) return "Dockerfile directory must be a relative path.";
+  if (value.includes("..")) return "Dockerfile directory cannot contain '..'.";
+  return "";
+};
+
 const Toggle = ({
   checked,
   onChange,
@@ -1675,6 +1683,7 @@ const PipelineConfiguration = () => {
   const [database, setDatabase] = useState<DatabaseType>("PostgreSQL");
   const [migrationTool, setMigrationTool] = useState<MigrationTool>("Alembic");
   const [languageVersion, setLanguageVersion] = useState("");
+  const [dockerfileDirectory, setDockerfileDirectory] = useState(".");
   const [isSaving, setIsSaving] = useState(false);
   const [apiError, setApiError] = useState("");
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -1739,6 +1748,7 @@ const PipelineConfiguration = () => {
         setDatabase(options.databases[0] ?? "PostgreSQL");
         setMigrationTool(options.migration_tools_by_language[initialLanguage]?.[0] ?? "Alembic");
         setLanguageVersion(options.default_language_versions[initialLanguage] ?? "");
+        setDockerfileDirectory(options.default_dockerfile_directory ?? ".");
       })
       .catch((error: unknown) => {
         setApiError(error instanceof Error ? error.message : "Unable to load component options.");
@@ -1863,6 +1873,11 @@ const PipelineConfiguration = () => {
         if (!componentOptions || !framework) {
           throw new Error("Component options are still loading or incomplete.");
         }
+        const normalizedDockerfileDirectory = dockerfileDirectory.trim();
+        const dockerfileDirectoryError = validateDockerfileDirectory(normalizedDockerfileDirectory);
+        if (dockerfileDirectoryError) {
+          throw new Error(dockerfileDirectoryError);
+        }
         const createdComponent = await api.createComponent({
           pipeline_id: pipelineId,
           component: componentType,
@@ -1872,6 +1887,7 @@ const PipelineConfiguration = () => {
           database,
           migration_tool: migrationTool,
           language_version: languageVersion,
+          dockerfile_directory: normalizedDockerfileDirectory,
         });
         setSavedComponent(createdComponent);
         setCurrentStep(2);
@@ -2279,6 +2295,26 @@ const PipelineConfiguration = () => {
                   </select>
                   <ChevronDown size={17} />
                 </div>
+              </div>
+
+              <div className="component-field">
+                <label htmlFor="dockerfile-directory">
+                  Dockerfile Directory <span>*</span>
+                </label>
+
+                <div className="select-field">
+                  <input
+                    id="dockerfile-directory"
+                    type="text"
+                    value={dockerfileDirectory}
+                    placeholder="."
+                    aria-describedby="dockerfile-directory-help"
+                    onChange={(event) => setDockerfileDirectory(event.target.value)}
+                  />
+                </div>
+                <p id="dockerfile-directory-help" className="component-field-help">
+                  Examples: ., backend, api, services/orders
+                </p>
               </div>
 
               {apiError && <p role="alert" className="pipeline-api-error">{apiError}</p>}
