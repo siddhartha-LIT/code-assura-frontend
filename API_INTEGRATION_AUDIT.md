@@ -1,5 +1,11 @@
 # Frontend API Integration Audit
 
+> **Historical audit:** the baseline and post-integration notes below span
+> earlier frontend/backend revisions. The current full-pipeline flow uses
+> `startLocalRun`, backend-owned YAML and resolved groups. Read `README.md` and
+> the backend's `docs/CURRENT_STATE_AND_TEAM_SETUP.md` before using this file
+> as implementation guidance.
+
 Baseline audit against the supplied **Frontend API Integration Guide**. “Client only” means `src/api/client.ts` has a typed request helper but no screen calls it yet.
 
 | Endpoint | Integrated before | Finding / required work | Frontend location |
