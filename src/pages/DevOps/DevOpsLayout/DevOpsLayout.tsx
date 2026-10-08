@@ -41,6 +41,8 @@ const DevOpsLayout = () => {
 
   useEffect(() => {
     if (!projectId) {
+      // The project context is cleared when leaving a project route.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setProjectName("");
       return;
     }

@@ -101,20 +101,17 @@ const ProjectDetails = () => {
   };
 
   const handleRunPipeline = async (pipeline: PipelineSummary) => {
-    if (!pipeline.current_config_version_id || startingPipelineId) return;
+    if (startingPipelineId) return;
     setStartingPipelineId(pipeline.id);
     setRunError("");
     try {
       const pipelineInfo = pipelineData[pipeline.id];
       const latestRepository = pipelineInfo?.repositories[0];
       const configuredBranch = pipelineInfo?.triggers.find((trigger) => trigger.enabled)?.branch;
-      const run = await api.createRun(pipeline.id, {
-        ...((configuredBranch ?? latestRepository?.default_branch) ? { source_branch: configuredBranch ?? latestRepository?.default_branch } : {}),
-        trigger_type: "manual",
-      });
-      navigate(`/devops/projects/${projectId}/run/${run.id}`, {
-        state: { autoExecute: true },
-      });
+      const branch = configuredBranch ?? latestRepository?.default_branch;
+      if (!latestRepository || !branch) throw new Error("Connect a repository and select a branch before running the pipeline.");
+      const run = await api.startLocalRun(pipeline.id, latestRepository.id, branch);
+      navigate(`/devops/projects/${projectId}/run/${run.id}`);
     } catch (error) {
       setRunError(error instanceof Error ? error.message : "Unable to start the pipeline run.");
     } finally {
@@ -290,17 +287,18 @@ const ProjectDetails = () => {
                 const data = pipelineData[pipeline.id];
                 const repository = data?.repositories[0];
                 const latestRun = data?.latestRun;
-                const pipelineStatus = latestRun?.status ?? (pipeline.current_config_version_id ? "READY" : "NOT_CONFIGURED");
+                const isConfigured = Boolean(repository && data?.triggers.length);
+                const pipelineStatus = latestRun?.status ?? (isConfigured ? "READY" : "NOT_CONFIGURED");
                 return (
                 <tr
                   key={pipeline.id}
                   onClick={() => latestRun
                     ? handlePipelineClick(latestRun.id)
-                    : pipeline.current_config_version_id && handleRunPipeline(pipeline)}
-                  role={latestRun || pipeline.current_config_version_id ? "button" : undefined}
-                  tabIndex={latestRun || pipeline.current_config_version_id ? 0 : undefined}
+                    : isConfigured && handleRunPipeline(pipeline)}
+                  role={latestRun || isConfigured ? "button" : undefined}
+                  tabIndex={latestRun || isConfigured ? 0 : undefined}
                   onKeyDown={(event) => {
-                    if ((latestRun || pipeline.current_config_version_id) && (
+                    if ((latestRun || isConfigured) && (
                       event.key === "Enter" ||
                       event.key === " "
                     )) {
@@ -357,7 +355,7 @@ const ProjectDetails = () => {
 
                   <td>
                     <span className="pipeline-environment">
-                      {pipeline.current_config_version_id ? "Published" : "Not configured"}
+                      {isConfigured ? "Backend template" : "Not configured"}
                     </span>
                   </td>
 
@@ -367,7 +365,7 @@ const ProjectDetails = () => {
                     <span
                       className={`pipeline-health ${statusClass(pipelineStatus)}`}
                     >
-                      {latestRun?.status ?? (pipeline.current_config_version_id ? "Ready" : "Setup needed")}
+                      {latestRun?.status ?? (isConfigured ? "Ready" : "Setup needed")}
                     </span>
                   </td>
 
@@ -398,7 +396,7 @@ const ProjectDetails = () => {
                           if (latestRun) handlePipelineClick(latestRun.id);
                           else void handleRunPipeline(pipeline);
                         }}
-                        disabled={startingPipelineId === pipeline.id || (!latestRun && !pipeline.current_config_version_id)}
+                        disabled={startingPipelineId === pipeline.id || (!latestRun && !isConfigured)}
                       >
                         {latestRun ? <Eye size={16} /> : <Play size={16} />}
                       </button>
@@ -409,11 +407,11 @@ const ProjectDetails = () => {
                         aria-label={`Configure ${pipeline.name}`}
                         onClick={(event) => {
                           event.stopPropagation();
-                          if (!pipeline.current_config_version_id) {
+                          if (!isConfigured) {
                             navigate(`/devops/projects/${project.id}/configure`, { state: { pipelineId: pipeline.id } });
                           }
                         }}
-                        disabled={Boolean(pipeline.current_config_version_id)}
+                        disabled={isConfigured}
                       >
                         <Settings size={16} />
                       </button>

@@ -30,7 +30,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { Pipeline, PipelineSummary, Run } from "../../../api/types";
+import type { PipelineSummary, Run } from "../../../api/types";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
 import userIcon from "../../../assets/logo/1.png";
@@ -43,6 +43,7 @@ type PipelineOption = PipelineSummary & {
   latestRunId?: string;
   defaultBranch?: string;
   configuredBranch?: string;
+  repositoryId?: string;
 };
 
 export interface PipelineRunOutletContext {
@@ -65,7 +66,7 @@ const PipelineRunLayout = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
     useState(true);
   const [run, setRun] = useState<Run | null>(null);
-  const [currentPipeline, setCurrentPipeline] = useState<Pipeline | null>(null);
+  const [currentPipeline, setCurrentPipeline] = useState<PipelineOption | null>(null);
   const [projectName, setProjectName] = useState("");
   const [pipelines, setPipelines] = useState<PipelineOption[]>([]);
   const [isLoadingRun, setIsLoadingRun] = useState(true);
@@ -84,6 +85,8 @@ const PipelineRunLayout = () => {
     if (!runId || !projectId) return;
     let active = true;
     autoExecutionStarted.current = false;
+    // Reset the loading state for a newly selected run.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoadingRun(true);
     setRunError("");
 
@@ -104,12 +107,15 @@ const PipelineRunLayout = () => {
           ...item,
           latestRunId: runs.items[0]?.id,
           defaultBranch: repositories.items[0]?.default_branch,
+          repositoryId: repositories.items[0]?.id,
           configuredBranch: triggers.find((trigger) => trigger.enabled)?.branch,
         };
       }));
       if (!active) return;
       setRun(currentRun);
-      setCurrentPipeline(pipeline);
+      setCurrentPipeline(
+        pipelineEntries.find((item) => item.id === pipeline.id) ?? pipeline,
+      );
       setProjectName(project.name);
       setPipelines(pipelineEntries);
     };
@@ -145,18 +151,15 @@ const PipelineRunLayout = () => {
   }, [location.state, run]);
 
   const startPipelineRun = async (pipeline: PipelineOption) => {
-    if (!pipeline.current_config_version_id || isStartingRun) return;
+    if (!pipeline.repositoryId || isStartingRun) return;
     setIsStartingRun(true);
     setRunActionError("");
     try {
-      const createdRun = await api.createRun(pipeline.id, {
-        ...((pipeline.configuredBranch ?? pipeline.defaultBranch ?? (pipeline.id === currentPipeline?.id ? run?.source_branch : undefined))
-          ? { source_branch: pipeline.configuredBranch ?? pipeline.defaultBranch ?? (pipeline.id === currentPipeline?.id ? run?.source_branch : undefined) }
-          : {}),
-        trigger_type: "manual",
-      });
+      const branch = pipeline.configuredBranch ?? pipeline.defaultBranch ?? (pipeline.id === currentPipeline?.id ? run?.source_branch : undefined);
+      if (!branch) throw new Error("No repository branch is configured for this pipeline.");
+      const createdRun = await api.startLocalRun(pipeline.id, pipeline.repositoryId, branch);
       setIsPipelineDropdownOpen(false);
-      navigate(`/devops/projects/${projectId}/run/${createdRun.id}`, { state: { autoExecute: true } });
+      navigate(`/devops/projects/${projectId}/run/${createdRun.id}`);
     } catch (error) {
       setRunActionError(error instanceof Error ? error.message : "Unable to start a pipeline run.");
     } finally {
@@ -420,7 +423,7 @@ const PipelineRunLayout = () => {
             type="button"
             className="pipeline-run-run-button"
             onClick={() => currentPipeline && void startPipelineRun(currentPipeline)}
-            disabled={isLoadingRun || isStartingRun || !currentPipeline?.current_config_version_id}
+            disabled={isLoadingRun || isStartingRun || !currentPipeline?.repositoryId}
           >
             <Play
               size={13}

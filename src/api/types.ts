@@ -103,7 +103,7 @@ export interface Repository {
   created_at: ISODate;
 }
 
-export type TriggerType = "push" | "pull_request" | "webhook" | "manual" | "schedule";
+export type TriggerType = "push" | "pull_request" | "manual";
 export interface TriggerOptions {
   trigger_types: TriggerType[];
   content_types: string[];
@@ -172,7 +172,8 @@ export interface ConfigVersion {
 }
 export type StepOperation =
   | { kind: "BUILT_IN_ACTION"; action_name: string; action_version: string }
-  | { kind: "CONTROLLED_COMMAND"; argv: string[]; working_directory: string | null; timeout_seconds: number | null };
+  | { kind: "CONTROLLED_COMMAND"; argv: string[]; working_directory: string | null; timeout_seconds: number | null }
+  | { kind: "CONTAINER_COMMAND"; image: string; argv: string[]; working_directory: string | null; timeout_seconds: number | null; mount_docker_socket: boolean };
 export interface ResolvedDefinition {
   id: UUID;
   config_version_id: UUID;
@@ -184,6 +185,19 @@ export interface ResolvedDefinition {
     order: number;
     depends_on: string[];
     steps: { step_id: string; name: string; order: number; depends_on: string[]; operation: StepOperation }[];
+  }[];
+  groups?: {
+    group_id: string;
+    name: string;
+    order: number;
+    depends_on: string[];
+    stages: {
+      stage_id: string;
+      name: string;
+      order: number;
+      depends_on: string[];
+      steps: { step_id: string; name: string; order: number; depends_on: string[]; operation: StepOperation }[];
+    }[];
   }[];
 }
 
@@ -231,6 +245,9 @@ export interface StageRunSummary {
   order: number;
   depends_on: string[];
   status: ExecutionStatus;
+  started_at: ISODate | null;
+  finished_at: ISODate | null;
+  duration_seconds: number | null;
   counters: StageCounters;
 }
 export interface StageRun extends StageRunSummary { steps: StepRun[]; }
@@ -248,9 +265,18 @@ export interface RunSummary {
   resolved_definition_id: UUID;
   source_commit: string | null;
   source_branch: string | null;
+  repository_id: UUID | null;
   trigger_type: string | null;
   triggered_by: string | null;
+  commit_author: string | null;
+  commit_message: string | null;
+  commit_timestamp: ISODate | null;
+  pull_request_number: number | null;
+  runtime_outputs: Record<string, string>;
   status: ExecutionStatus;
+  started_at: ISODate | null;
+  finished_at: ISODate | null;
+  duration_seconds: number | null;
   created_at: ISODate;
   counters: RunCounters;
 }

@@ -94,6 +94,11 @@ export const api = {
 
   createRun: (pipelineId: T.UUID, body: T.RunCreate = {}) =>
     request<T.Run>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs`, body),
+  startLocalRun: (pipelineId: T.UUID, repositoryId: T.UUID, branch: string) =>
+    request<T.Run>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/local-runs`, {
+      repository_id: repositoryId,
+      branch,
+    }),
   listRuns: (pipelineId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.RunSummary>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs${page(offset, limit)}`),
   getRun: (id: T.UUID) => request<T.Run>("GET", `${V1}/runs/${encodeURIComponent(id)}`),

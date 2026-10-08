@@ -19,10 +19,11 @@ import {
   ShieldCheck,
   TestTube2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import type { ExecutionStatus, StageRun, StepRun } from "../../../api/types";
+import { api } from "../../../api/client";
+import type { ExecutionStatus, ResolvedDefinition, StageRun, StepRun } from "../../../api/types";
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepGif from "../../../assets/pipeline/running-step.gif";
@@ -257,9 +258,34 @@ const getStageReport = (stage: PipelineStage) => {
 const PipelineRun = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("logs");
+  const [resolvedDefinition, setResolvedDefinition] = useState<ResolvedDefinition | null>(null);
   const { run, runError, isLoadingRun, runActionError } = useOutletContext<PipelineRunOutletContext>();
   const isCdFlowEnabled = false;
   const stages = useMemo(() => run?.stages.map(mapStage) ?? [], [run]);
+  useEffect(() => {
+    if (!run) return;
+    void api.getResolvedDefinition(run.config_version_id)
+      .then(setResolvedDefinition)
+      .catch(() => setResolvedDefinition(null));
+  }, [run?.config_version_id]);
+  const stageGroups = useMemo(() => {
+    const groups = resolvedDefinition?.groups ?? [];
+    if (!groups.length) return [{ id: "pipeline", name: "Pipeline", stages }];
+    const byId = new Map(stages.map((stage) => [stage.id, stage]));
+    return groups
+      .slice()
+      .sort((left, right) => left.order - right.order)
+      .map((group) => ({
+        id: group.group_id,
+        name: group.name,
+        stages: group.stages
+          .slice()
+          .sort((left, right) => left.order - right.order)
+          .map((stage) => byId.get(stage.stage_id))
+          .filter((stage): stage is PipelineStage => Boolean(stage)),
+      }))
+      .filter((group) => group.stages.length > 0);
+  }, [resolvedDefinition, stages]);
   const allStages = [...stages, ...cdStages];
 
   const selectedStageId = searchParams.get("stage");
@@ -688,6 +714,7 @@ const PipelineRun = () => {
       <div className="pipeline-run-top">
         <div className="pipeline-run-status-row">
           <span className={`pipeline-run-status-badge ${run.status.toLowerCase()}`}><span className="pipeline-run-status-dot" />{run.status}</span>
+          <span>{run.trigger_type || "Trigger unavailable"}</span>
           <span>Triggered by <strong>{run.triggered_by || "—"}</strong></span>
           <span className="pipeline-run-separator">•</span>
           <span>{run.source_branch || "—"}</span>
@@ -702,6 +729,8 @@ const PipelineRun = () => {
           </div>
         </div>
         <div className="pipeline-run-meta">
+          <span>{run.commit_author || "Unknown commit author"}</span>
+          {run.commit_message && <span title={run.commit_message}>{run.commit_message}</span>}
           <span><GitBranch size={12} /> {run.source_commit || "—"}</span>
           <span>•</span>
           <span><GitBranch size={12} /> {run.source_branch || "—"}</span>
@@ -713,17 +742,17 @@ const PipelineRun = () => {
 
       {!selectedStage && (
         <>
-          <div className="pipeline-run-pipeline-heading">
-            <h2>Continuous Integration (CI)</h2>
-          </div>
-
-          <div className="pipeline-run-stages-scroll">
-            <div className="pipeline-run-stages">
-              {stages.map((stage, index) =>
-                renderStage(stage, index, stages),
-              )}
-            </div>
-          </div>
+          <div className="pipeline-run-pipeline-heading"><h2>Pipeline</h2></div>
+          {stageGroups.map((group) => (
+            <section key={group.id} className="pipeline-run-group">
+              <div className="pipeline-run-pipeline-heading"><h3>{group.name}</h3></div>
+              <div className="pipeline-run-stages-scroll">
+                <div className="pipeline-run-stages">
+                  {group.stages.map((stage, index) => renderStage(stage, index, group.stages))}
+                </div>
+              </div>
+            </section>
+          ))}
 
           {isCdFlowEnabled && ciCompleted && (
             <section className="pipeline-run-cd-section">

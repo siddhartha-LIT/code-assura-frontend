@@ -13,7 +13,6 @@ import {
   GitPullRequest,
   Layers,
   Loader2,
-  Package,
   Settings,
   Shield,
   Target,
@@ -54,10 +53,13 @@ type PipelineStep = 1 | 2 | 3;
 const triggerPresentation: Record<TriggerType, { label: string; description: string; icon: LucideIcon }> = {
   push: { label: "Push", description: "Trigger on code push", icon: GitBranch },
   pull_request: { label: "Pull Request", description: "Trigger on PR events", icon: GitPullRequest },
-  webhook: { label: "Webhook", description: "Trigger via HTTP", icon: Globe },
   manual: { label: "Manual", description: "Trigger manually", icon: ArrowRight },
-  schedule: { label: "Schedule", description: "Trigger on a schedule", icon: Clock3 },
 };
+
+const generateWebhookSecret = () => Array.from(
+  crypto.getRandomValues(new Uint8Array(32)),
+  (value) => value.toString(16).padStart(2, "0"),
+).join("");
 
 const Toggle = ({
   checked,
@@ -1667,7 +1669,7 @@ const PipelineConfiguration = () => {
   const [componentOptions, setComponentOptions] = useState<ComponentOptions | null>(null);
   const [savedComponent, setSavedComponent] = useState<Component | null>(null);
   const [pipelineDetails, setPipelineDetails] = useState<Pipeline | null>(null);
-  const [componentType, setComponentType] = useState<ComponentType>("backend");
+  const componentType: ComponentType = "backend";
   const [language, setLanguage] = useState<ComponentLanguage>("python");
   const [framework, setFramework] = useState<ComponentFramework | "">("");
   const [database, setDatabase] = useState<DatabaseType>("PostgreSQL");
@@ -1704,8 +1706,6 @@ const PipelineConfiguration = () => {
   const [selectedTrigger, setSelectedTrigger] = useState<TriggerType | "">("");
   const [selectedBranch, setSelectedBranch] = useState("");
   const [webhookEnabled, setWebhookEnabled] = useState(true);
-  const [webhookName, setWebhookName] = useState("");
-  const [webhookUrl, setWebhookUrl] = useState("");
   const [secretToken, setSecretToken] = useState("");
   const [showSecretToken, setShowSecretToken] = useState(false);
 
@@ -1790,12 +1790,18 @@ const PipelineConfiguration = () => {
   useEffect(() => {
     if (!repository) return;
     const credential = credentials.find((item) => item.id === repository.credential_id);
-    if (credential) setRepositoryCredential(credential.credential_name);
+    if (credential) {
+      // Keep the credential label synchronized with the repository loaded from the API.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRepositoryCredential(credential.credential_name);
+    }
   }, [credentials, repository]);
 
   useEffect(() => {
     if (configurationMode !== "ci" || currentStep !== 3 || !pipelineId || !repository?.id) return;
     let active = true;
+    // Branch loading starts when the repository changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoadingBranches(true);
 
     api.listBranches(repository.id)
@@ -1923,20 +1929,15 @@ const PipelineConfiguration = () => {
       }
 
       if (!pipelineTriggers.some((trigger) => trigger.repository_id === repository.id && trigger.branch === selectedBranch && trigger.trigger_type === selectedTrigger)) {
-        if (selectedTrigger === "webhook" && !webhookName.trim()) {
-          throw new Error("Enter a name for the webhook.");
-        }
-        if (selectedTrigger === "webhook" && !webhookUrl.trim()) {
-          throw new Error("Enter the webhook URL supplied by your external system.");
+        if ((selectedTrigger === "push" || selectedTrigger === "pull_request") && !secretToken) {
+          throw new Error("Generate or enter the GitHub webhook secret.");
         }
         const createdTrigger = await api.createTrigger({
           pipeline_id: pipelineId,
           repository_id: repository.id,
           trigger_type: selectedTrigger,
           branch: selectedBranch,
-          ...(selectedTrigger === "webhook" ? {
-            webhook_name: webhookName.trim(),
-            webhook_url: webhookUrl.trim(),
+          ...(selectedTrigger === "push" || selectedTrigger === "pull_request" ? {
             secret_token: secretToken || null,
             content_type: selectedContentType || undefined,
             enabled: webhookEnabled,
@@ -1945,24 +1946,6 @@ const PipelineConfiguration = () => {
         setPipelineTriggers((items) => [...items, createdTrigger]);
       }
 
-      await api.publishConfig(pipelineId, {
-        definition_mode: "STANDARD_TEMPLATE",
-        schema_version: "1",
-        configuration: {
-          stages: [{
-            id: "build",
-            name: "Build",
-            order: 1,
-            depends_on: [],
-            steps: [{
-              id: "build",
-              name: "Build",
-              order: 1,
-              operation: { type: "command", argv: ["echo", "Configure build steps"] },
-            }],
-          }],
-        },
-      });
       navigate("/devops/projects");
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "Unable to save pipeline configuration.");
@@ -2267,28 +2250,6 @@ const PipelineConfiguration = () => {
 
               <div className="component-field">
                 <label>
-                  Component Type <span>*</span>
-                </label>
-
-                  <div className="select-field">
-                    <Database size={17} />
-                    <select value={componentType} disabled={!componentOptions} onChange={(event) => {
-                      const nextComponent = event.target.value as ComponentType;
-                      const nextLanguage = componentOptions?.languages_by_component[nextComponent][0] ?? "python";
-                      setComponentType(nextComponent);
-                      setLanguage(nextLanguage);
-                      setFramework(componentOptions?.frameworks_by_component[nextComponent][nextLanguage]?.[0] ?? "");
-                      setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
-                      setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
-                    }}>
-                      {(componentOptions?.components ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-                    </select>
-                    <ChevronDown size={17} />
-                  </div>
-              </div>
-
-              <div className="component-field">
-                <label>
                   Language <span>*</span>
                 </label>
 
@@ -2302,59 +2263,6 @@ const PipelineConfiguration = () => {
                     setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
                   }}>
                     {(componentOptions?.languages_by_component[componentType] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-                  </select>
-                  <ChevronDown size={17} />
-                </div>
-              </div>
-
-              <div className="component-field">
-                <label>
-                  Framework <span>*</span>
-                </label>
-
-                <div className="select-field">
-                  <Zap size={17} />
-                  <select value={framework} disabled={!componentOptions || !framework} onChange={(event) => setFramework(event.target.value as ComponentFramework)}>
-                    {(componentOptions?.frameworks_by_component[componentType][language] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-                  </select>
-                  <ChevronDown size={17} />
-                </div>
-              </div>
-
-              <div className="component-field">
-                <label>
-                  Artifact Type <span>*</span>
-                </label>
-
-                <div className="select-field">
-                  <Package size={17} />
-                  <span>{componentOptions?.artifact_types[0] ?? ""}</span>
-                </div>
-              </div>
-
-              <div className="component-field">
-                <label>
-                  Database <span>*</span>
-                </label>
-
-                <div className="select-field">
-                  <Database size={17} />
-                  <select value={database} disabled={!componentOptions} onChange={(event) => setDatabase(event.target.value as DatabaseType)}>
-                    {(componentOptions?.databases ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-                  </select>
-                  <ChevronDown size={17} />
-                </div>
-              </div>
-
-              <div className="component-field">
-                <label>
-                  Migration Tool <span>*</span>
-                </label>
-
-                <div className="select-field">
-                  <Settings size={17} />
-                  <select value={migrationTool} disabled={!componentOptions} onChange={(event) => setMigrationTool(event.target.value as MigrationTool)}>
-                    {(componentOptions?.migration_tools_by_language[language] ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                   <ChevronDown size={17} />
                 </div>
@@ -2664,7 +2572,7 @@ const PipelineConfiguration = () => {
                 })}
               </div>
 
-              {selectedTrigger === "webhook" && (
+              {(selectedTrigger === "push" || selectedTrigger === "pull_request") && (
                 <div className="webhook-config-card">
 
                   <div className="webhook-heading">
@@ -2674,10 +2582,9 @@ const PipelineConfiguration = () => {
                     </div>
 
                     <div>
-                      <h3>Webhook Trigger</h3>
+                      <h3>GitHub Webhook Delivery</h3>
                       <p>
-                        Trigger the pipeline using an HTTP POST request
-                        from external systems.
+                        GitHub delivers the selected push or pull-request event to the pipeline webhook endpoint.
                       </p>
                     </div>
 
@@ -2705,55 +2612,14 @@ const PipelineConfiguration = () => {
                   <div className="webhook-divider" />
 
                   <div className="webhook-field">
-                    <label>
-                      Webhook Name <span>*</span>
-                    </label>
-
-                    <input
-                      type="text"
-                      value={webhookName}
-                      onChange={(event) =>
-                        setWebhookName(event.target.value)
-                      }
-                    />
-
-                    <small>
-                      A friendly name to identify this webhook.
-                    </small>
+                    <label>GitHub Payload Endpoint</label>
+                    <code>/api/v1/webhooks/github/{pipelineId}</code>
+                    <small>Use the public backend origin plus this path in the GitHub repository webhook settings.</small>
                   </div>
 
                   <div className="webhook-field">
                     <label>
-                      Webhook URL
-                    </label>
-
-                    <div className="webhook-input-action">
-                      <input
-                        type="text"
-                        value={webhookUrl}
-                        onChange={(event) => setWebhookUrl(event.target.value)}
-                      />
-
-                      <button
-                        type="button"
-                        className="webhook-secondary-button"
-                        onClick={() => webhookUrl && void navigator.clipboard?.writeText(webhookUrl)}
-                        disabled={!webhookUrl}
-                      >
-                        <Check size={14} />
-                        Copy
-                      </button>
-                    </div>
-
-                    <small>
-                      Use this URL in your external system (e.g., GitHub,
-                      GitLab, Jenkins, etc.) to trigger the pipeline.
-                    </small>
-                  </div>
-
-                  <div className="webhook-field">
-                    <label>
-                      Secret Token (Optional)
+                      GitHub Webhook Secret <span>*</span>
                     </label>
 
                     <div className="webhook-input-action">
@@ -2782,13 +2648,7 @@ const PipelineConfiguration = () => {
                       <button
                         type="button"
                         className="webhook-secondary-button"
-                        onClick={() =>
-                          setSecretToken(
-                            Math.random()
-                              .toString(36)
-                              .slice(2, 28)
-                          )
-                        }
+                        onClick={() => setSecretToken(generateWebhookSecret())}
                       >
                         Generate
                       </button>
@@ -2857,7 +2717,7 @@ const PipelineConfiguration = () => {
                 </div>
               )}
 
-              {selectedTrigger && selectedTrigger !== "webhook" && (
+              {selectedTrigger === "manual" && (
                 <div className="trigger-placeholder-card">
                   <strong>{triggerPresentation[selectedTrigger].label} Trigger</strong>
                   <p>
