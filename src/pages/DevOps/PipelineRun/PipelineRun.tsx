@@ -741,18 +741,235 @@ const PipelineRun = () => {
       {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
 
       {!selectedStage && (
-        <>
-          <div className="pipeline-run-pipeline-heading"><h2>Pipeline</h2></div>
-          {stageGroups.map((group) => (
-            <section key={group.id} className="pipeline-run-group">
-              <div className="pipeline-run-pipeline-heading"><h3>{group.name}</h3></div>
-              <div className="pipeline-run-stages-scroll">
-                <div className="pipeline-run-stages">
-                  {group.stages.map((stage, index) => renderStage(stage, index, group.stages))}
+  <>
+    <div className="pipeline-run-pipeline-heading">
+      <h2>Pipeline</h2>
+    </div>
+
+    <div className="pipeline-run-groups">
+      {stageGroups.map((group, groupIndex) => {
+        const groupStages = group.stages;
+
+        const groupStatus = groupStages.some(
+          (stage) => stage.status === "Failed"
+        )
+          ? "Failed"
+          : groupStages.some(
+              (stage) => stage.status === "Running"
+            )
+            ? "Running"
+            : groupStages.every(
+                (stage) => stage.status === "Passed"
+              )
+              ? "Passed"
+              : "Pending";
+
+        const completedStages = groupStages.filter(
+          (stage) => stage.status === "Passed"
+        ).length;
+
+        const groupDurationSeconds = groupStages.reduce(
+          (total, stage) => {
+            const match = stage.duration.match(
+              /(\d+)m\s+(\d+)s/
+            );
+
+            if (!match) return total;
+
+            return (
+              total +
+              Number(match[1]) * 60 +
+              Number(match[2])
+            );
+          },
+          0
+        );
+
+        const groupDuration =
+          groupDurationSeconds > 0
+            ? formatDuration(groupDurationSeconds)
+            : "";
+
+        const GroupIcon =
+          groupStages[0]?.icon ?? FileCode2;
+
+        return (
+          <div
+            className="pipeline-run-group-wrapper"
+            key={group.id}
+          >
+            <section
+              className={`pipeline-run-group-card pipeline-run-group-${getStageStatusClass(
+                groupStatus
+              )}`}
+            >
+              {/* Group status icon */}
+              <div className="pipeline-run-group-status-circle">
+                {groupStatus === "Passed" && (
+                  <img
+                    src={completedStagePng}
+                    alt=""
+                    className="pipeline-run-group-status-image"
+                  />
+                )}
+
+                {groupStatus === "Running" && (
+                  <RunningStageIcon />
+                )}
+
+                {groupStatus === "Failed" && (
+                  <FailedStageIcon />
+                )}
+
+                {groupStatus === "Pending" && (
+                  <span className="pipeline-run-group-pending-icon">
+                    <Hourglass
+                      size={24}
+                      strokeWidth={1.7}
+                    />
+                  </span>
+                )}
+              </div>
+
+              <div className="pipeline-run-group-content">
+
+                {/* Group header */}
+                <div className="pipeline-run-group-header">
+                  <div className="pipeline-run-group-title">
+                    <GroupIcon
+                      size={27}
+                      strokeWidth={1.8}
+                    />
+
+                    <strong>{group.name}</strong>
+                  </div>
+
+                  <span className="pipeline-run-group-count">
+                    {completedStages}/{groupStages.length}
+                  </span>
                 </div>
+
+                {/* Group status + duration */}
+                <div className="pipeline-run-group-summary">
+                  <span
+                    className={`pipeline-run-group-status ${getStageStatusClass(
+                      groupStatus
+                    )}`}
+                  >
+                    <span className="status-small-dot" />
+                    {groupStatus}
+                  </span>
+
+                  {groupDuration && (
+                    <span className="pipeline-run-group-duration">
+                      <Clock3 size={13} />
+                      {groupDuration}
+                    </span>
+                  )}
+                </div>
+
+                {/* Sub stages */}
+                <div className="pipeline-run-group-stages">
+                  {groupStages.map((stage) => (
+                    <div
+                      className="pipeline-run-group-stage"
+                      key={getStageId(stage)}
+                    >
+                      <div className="pipeline-run-group-stage-indicator">
+
+                        {stage.status === "Passed" && (
+                          <span className="group-stage-passed">
+                            <Check
+                              size={10}
+                              strokeWidth={3}
+                            />
+                          </span>
+                        )}
+
+                        {stage.status === "Running" && (
+                          <span className="group-stage-running">
+                            <RunningStageIcon />
+                          </span>
+                        )}
+
+                        {stage.status === "Failed" && (
+                          <span className="group-stage-failed">
+                            <CircleX
+                              size={12}
+                              strokeWidth={2.5}
+                            />
+                          </span>
+                        )}
+
+                        {stage.status === "Pending" && (
+                          <Circle
+                            size={11}
+                            strokeWidth={1.5}
+                          />
+                        )}
+
+                      </div>
+
+                      <span
+                        className={`pipeline-run-group-stage-name ${
+                          stage.status === "Running"
+                            ? "running"
+                            : stage.status === "Failed"
+                              ? "failed"
+                              : ""
+                        }`}
+                        title={stage.name}
+                      >
+                        {stage.name}
+                      </span>
+
+                      {stage.duration && (
+                        <span className="pipeline-run-group-stage-duration">
+                          ({stage.duration})
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* View all */}
+                <button
+                  type="button"
+                  className={`pipeline-run-group-view-all ${
+                    groupStatus === "Pending"
+                      ? "disabled"
+                      : ""
+                  }`}
+                  disabled={groupStatus === "Pending"}
+                  onClick={() => {
+                    const firstStage = groupStages[0];
+
+                    if (!firstStage) return;
+
+                    selectStage(firstStage);
+                  }}
+                >
+                  <Layers3 size={15} />
+                  View all
+                  <span className="view-all-arrow">
+                    ›
+                  </span>
+                </button>
+
               </div>
             </section>
-          ))}
+
+            {/* Arrow between groups */}
+            {groupIndex < stageGroups.length - 1 && (
+              <div
+                className="pipeline-group-flow-arrow"
+                aria-hidden="true"
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
 
           {isCdFlowEnabled && ciCompleted && (
             <section className="pipeline-run-cd-section">

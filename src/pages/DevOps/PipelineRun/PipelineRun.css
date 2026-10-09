@@ -193,6 +193,10 @@
 
   padding-top: 52px;
   padding-bottom: 28px;
+  padding-left: 8px;
+  padding-right: 8px;
+
+  box-sizing: border-box;
 
   scrollbar-width: thin;
   scrollbar-color: #bdc8d6 transparent;
@@ -209,6 +213,64 @@
 .pipeline-run-stages-scroll::-webkit-scrollbar-thumb {
   background: #c4cfdb;
   border-radius: 20px;
+}
+
+/* =========================================================
+   PIPELINE GROUPS
+   Groups such as SOURCE, VALIDATE, BUILD, etc.
+   Each group is displayed side-by-side.
+========================================================= */
+
+.pipeline-run-groups {
+  width: 100%;
+  min-width: 0;
+
+  display: flex;
+  align-items: stretch;
+
+  gap: 28px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  padding: 8px 0 28px;
+
+  box-sizing: border-box;
+
+  scrollbar-width: thin;
+  scrollbar-color: #bdc8d6 transparent;
+}
+
+.pipeline-run-groups::-webkit-scrollbar {
+  height: 6px;
+}
+
+.pipeline-run-groups::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pipeline-run-groups::-webkit-scrollbar-thumb {
+  background: #c4cfdb;
+  border-radius: 20px;
+}
+
+
+/* =========================================================
+   GROUP CONTAINER
+========================================================= */
+
+.pipeline-run-group {
+  width: 100%;
+  min-width: 0;
+
+  box-sizing: border-box;
+
+  border: 1px solid #d8e2ed;
+  border-radius: 9px;
+
+  background: #ffffff;
+
+  overflow: hidden;
 }
 
 
@@ -359,6 +421,38 @@
 .running-stage-dot-6 { animation-delay: -0.6875s; }
 .running-stage-dot-7 { animation-delay: -0.825s; }
 .running-stage-dot-8 { animation-delay: -0.9625s; }
+
+/* =========================================================
+   SMALL RUNNING ICON FOR GROUP SUB-STAGES
+   ========================================================= */
+
+.group-stage-running {
+  width: 18px;
+  height: 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+}
+
+.group-stage-running .pipeline-running-stage-icon {
+  width: 18px;
+  height: 18px;
+
+  min-width: 18px;
+  min-height: 18px;
+
+  flex: 0 0 18px;
+
+  border-width: 1px;
+}
+
+.group-stage-running .running-stage-dot {
+  width: 2.5px;
+  height: 2.5px;
+}
 
 @keyframes running-dot-cycle {
   0%, 100% {
@@ -782,26 +876,6 @@
   height: 1.5px;
 
   background: #9aaabd;
-}
-
-
-/* Arrow head */
-
-.pipeline-stage-flow-arrow::after {
-  content: "";
-
-  position: absolute;
-
-  top: 86px;
-  right: 3px;
-
-  width: 9px;
-  height: 9px;
-
-  border-top: 1.5px solid #9aaabd;
-  border-right: 1.5px solid #9aaabd;
-
-  transform: rotate(45deg);
 }
 
 
@@ -1765,3 +1839,494 @@
 .pipeline-stage-card-compact .running-stage-dot-6 { left: 22%; top: 78%; }
 .pipeline-stage-card-compact .running-stage-dot-7 { left: 11%; top: 50%; }
 .pipeline-stage-card-compact .running-stage-dot-8 { left: 22%; top: 22%; }
+
+/* =========================================================
+   PIPELINE GROUP OVERVIEW
+   ========================================================= */
+
+.pipeline-run-groups {
+  width: 100%;
+  min-width: 0;
+
+  display: flex;
+  align-items: flex-start;
+
+  gap: 0;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  padding-top: 52px;
+  padding-bottom: 28px;
+
+  box-sizing: border-box;
+
+  scrollbar-width: thin;
+  scrollbar-color: #bdc8d6 transparent;
+}
+
+.pipeline-run-groups::-webkit-scrollbar {
+  height: 6px;
+}
+
+.pipeline-run-groups::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pipeline-run-groups::-webkit-scrollbar-thumb {
+  background: #c4cfdb;
+  border-radius: 20px;
+}
+
+
+/* =========================================================
+   GROUP WRAPPER
+   ========================================================= */
+
+.pipeline-run-group-wrapper {
+  position: relative;
+
+  width: 285px;
+  min-width: 285px;
+  height: 225px;
+  flex-shrink: 0;
+}
+
+
+/* =========================================================
+   GROUP CARD
+   ========================================================= */
+
+.pipeline-run-group-card {
+  position: relative;
+
+  width: 225px;
+  height: 195px;
+
+  box-sizing: border-box;
+
+  border: 1px solid #d8e2ed;
+  border-radius: 7px;
+
+  background: #ffffff;
+
+  overflow: visible;
+}
+
+
+/* =========================================================
+   GROUP STATUS CIRCLE
+   ========================================================= */
+
+.pipeline-run-group-status-circle {
+  position: absolute;
+
+  top: -45px;
+  right: 12px;
+  left: auto;
+
+  width: 42px;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+
+  z-index: 5;
+}
+
+.pipeline-run-group-status-image {
+  width: 42px;
+  height: 42px;
+
+  display: block;
+
+  object-fit: contain;
+
+  background: transparent;
+
+  border: 0;
+}
+
+.pipeline-run-group-pending-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: #a5afbd;
+}
+
+
+/* =========================================================
+   GROUP CONTENT
+   ========================================================= */
+
+.pipeline-run-group-content {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  flex-direction: column;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   GROUP HEADER
+   ========================================================= */
+
+.pipeline-run-group-header {
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 13px;
+
+  box-sizing: border-box;
+
+  border-bottom: 1px solid #e7edf3;
+}
+
+.pipeline-run-group-title {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+
+  gap: 7px;
+}
+.pipeline-run-group-title svg {
+  width: 16px;
+  height: 16px;
+
+  color: #0eaa59;
+}
+.pipeline-run-group-title strong {
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  color: #172033;
+}
+.pipeline-run-group-count {
+  flex-shrink: 0;
+
+  font-size: 10px;
+
+  color: #526174;
+}
+
+
+/* =========================================================
+   GROUP STATUS + DURATION
+   ========================================================= */
+
+.pipeline-run-group-summary {
+  height: 31px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 13px;
+
+  box-sizing: border-box;
+}
+
+.pipeline-run-group-status {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 4px;
+
+  padding: 3px 6px;
+
+  border: 1px solid;
+
+  border-radius: 4px;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  line-height: 1;
+}
+
+.pipeline-run-group-status.passed {
+  border-color: #12bd64;
+  background: #f4fff8;
+  color: #0a9c4e;
+}
+
+.pipeline-run-group-status.running {
+  border-color: #2879ff;
+  background: #f4f8ff;
+  color: #1e6fe4;
+}
+
+.pipeline-run-group-status.pending {
+  border-color: #afbed0;
+  background: #f5f8fc;
+  color: #8da2ba;
+}
+
+.pipeline-run-group-status.failed {
+  border-color: #ff4b4b;
+  background: #fff3f3;
+  color: #ef3f3f;
+}
+
+.pipeline-run-group-duration {
+  display: flex;
+  align-items: center;
+
+  gap: 3px;
+
+  font-family:
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+
+  font-size: 9px;
+  font-weight: 600;
+
+  color: #182236;
+}
+
+
+/* =========================================================
+   SUB-STAGES
+   ========================================================= */
+
+.pipeline-run-group-stages {
+  display: flex;
+  flex-direction: column;
+
+  gap: 0;
+
+  padding: 2px 13px 6px;
+  flex: 1;
+
+  overflow: hidden;
+}
+
+.pipeline-run-group-stage {
+  height: 21px;
+  min-width: 0;
+
+  display: grid;
+
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+
+  align-items: center;
+
+  column-gap: 5px;
+}
+
+.pipeline-run-group-stage-indicator {
+  width: 14px;
+  height: 14px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+}
+
+.pipeline-run-group-stage .group-stage-passed,
+.pipeline-run-group-stage .group-stage-running,
+.pipeline-run-group-stage .group-stage-failed {
+  width: 14px;
+  height: 14px;
+}
+
+
+/* Passed */
+
+.group-stage-passed {
+  width: 22px;
+  height: 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #10aa59;
+  color: #ffffff;
+}
+
+
+/* Running */
+
+.group-stage-running {
+  width: 22px;
+  height: 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.group-stage-running .pipeline-running-stage-icon {
+  transform: scale(0.72);
+}
+
+
+/* Failed */
+
+.group-stage-failed {
+  width: 22px;
+  height: 22px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  color: #e53935;
+}
+
+
+/* Stage name */
+
+.pipeline-run-group-stage-name {
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 9px;
+  line-height: 1;
+
+  color: #4b5b72;
+}
+
+.pipeline-run-group-stage-name.running {
+  color: #2879ff;
+}
+
+.pipeline-run-group-stage-name.failed {
+  color: #e53935;
+}
+
+
+/* Stage duration */
+
+.pipeline-run-group-stage-duration {
+  flex-shrink: 0;
+
+  font-size: 9px;
+
+  color: #4b5b72;
+
+  white-space: nowrap;
+}
+
+
+/* =========================================================
+   VIEW ALL BUTTON
+   ========================================================= */
+
+.pipeline-run-group-view-all {
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+
+  width: 104px;
+  height: 31px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  border: 0;
+  border-radius: 4px;
+
+  background: #2879ff;
+  color: #ffffff;
+
+  font-size: 10px;
+  font-weight: 500;
+
+  cursor: pointer;
+
+  box-shadow: 0 2px 5px rgba(40, 121, 255, 0.22);
+}
+
+.pipeline-run-group-view-all:hover {
+  background: #1f6fe8;
+}
+
+.pipeline-run-group-view-all.disabled {
+  background: #cbd5e1;
+
+  cursor: not-allowed;
+
+  box-shadow: none;
+}
+
+.pipeline-run-group-view-all .view-all-arrow {
+  width: 22px;
+  height: 22px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+
+  font-size: 18px;
+  line-height: 1;
+}
+
+
+/* =========================================================
+   ARROW BETWEEN GROUPS
+   ========================================================= */
+
+.pipeline-group-flow-arrow {
+  position: absolute;
+
+  top: 0;
+  left: 225px;
+
+  width: 60px;
+  height: 195px;
+
+  pointer-events: none;
+
+  z-index: 2;
+}
+
+.pipeline-group-flow-arrow::before {
+  content: "";
+
+  position: absolute;
+
+  top: 91px;
+  left: 0;
+
+  width: 51px;
+  height: 1.5px;
+
+  background: #9aaabd;
+}
+
+
