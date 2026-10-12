@@ -119,12 +119,19 @@ export const api = {
   listRuns: (pipelineId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.RunSummary>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs${page(offset, limit)}`),
   getRun: (id: T.UUID) => request<T.Run>("GET", `${V1}/runs/${encodeURIComponent(id)}`),
-  getRunLogs: (id: T.UUID, afterSequence = 0, limit = 250, stepRunId?: T.UUID) => {
+  getRunLogs: (
+    id: T.UUID,
+    afterSequence = 0,
+    limit = 250,
+    stepRunId?: T.UUID,
+    stageRunId?: T.UUID,
+  ) => {
     const params = new URLSearchParams({
       after_sequence: String(afterSequence),
       limit: String(limit),
     });
     if (stepRunId) params.set("step_run_id", stepRunId);
+    if (stageRunId) params.set("stage_run_id", stageRunId);
     return request<T.RunLogPage>(
       "GET",
       `${V1}/runs/${encodeURIComponent(id)}/logs?${params.toString()}`,
