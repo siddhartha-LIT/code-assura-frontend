@@ -71,20 +71,40 @@
   flex-shrink: 0;
 }
 
-.pipeline-run-status-row .pipeline-run-status-badge.failed {
+.pipeline-run-status-row .pipeline-run-status-badge.failed,
+.pipeline-run-logs-status .pipeline-run-status-badge.failed {
   color: #ef3f3f;
+  border-color: #ef3f3f;
+  background: rgba(239, 63, 63, 0.1);
 }
 
-.pipeline-run-status-row .pipeline-run-status-badge.failed .pipeline-run-status-dot {
+.pipeline-run-status-row .pipeline-run-status-badge.failed .pipeline-run-status-dot,
+.pipeline-run-logs-status .pipeline-run-status-badge.failed .pipeline-run-status-dot {
   background: #ef3f3f;
 }
 
-.pipeline-run-status-row .pipeline-run-status-badge.passed {
+.pipeline-run-status-row .pipeline-run-status-badge.passed,
+.pipeline-run-logs-status .pipeline-run-status-badge.passed {
   color: #0a9c4e;
+  border-color: #12ad5c;
+  background: rgba(18, 173, 92, 0.1);
 }
 
-.pipeline-run-status-row .pipeline-run-status-badge.passed .pipeline-run-status-dot {
+.pipeline-run-status-row .pipeline-run-status-badge.passed .pipeline-run-status-dot,
+.pipeline-run-logs-status .pipeline-run-status-badge.passed .pipeline-run-status-dot {
   background: #12ad5c;
+}
+
+.pipeline-run-status-row .pipeline-run-status-badge.running,
+.pipeline-run-logs-status .pipeline-run-status-badge.running {
+  color: #2879ff;
+  border-color: #2879ff;
+  background: rgba(40, 121, 255, 0.1);
+}
+
+.pipeline-run-status-row .pipeline-run-status-badge.running .pipeline-run-status-dot,
+.pipeline-run-logs-status .pipeline-run-status-badge.running .pipeline-run-status-dot {
+  background: #2879ff;
 }
 
 @keyframes pipeline-running-blink {
