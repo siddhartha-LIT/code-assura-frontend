@@ -1,13 +1,9 @@
 import {
-  Bell,
   Box,
   ChevronDown,
-  HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  UsersRound,
-  Workflow,
 } from "lucide-react";
 
 import {
@@ -21,9 +17,10 @@ import {
 import { useEffect, useState } from "react";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
-import userIcon from "../../../assets/logo/1.png";
-import settingsIcon from "../../../assets/logo/2.png";
-import accountIcon from "../../../assets/logo/3.png";
+import projectsIcon from "../../../assets/logo/Projectsicon.svg";
+import userIcon from "../../../assets/logo/Profile1.svg";
+import settingsIcon from "../../../assets/logo/Settings.svg";
+import accountIcon from "../../../assets/logo/Profile2.svg";
 import { api } from "../../../api/client";
 
 import "../DevOps/DevOps.css";
@@ -283,7 +280,6 @@ const DevOpsLayout = () => {
               className="header-settings-image"
             />
 
-            <span className="notification-dot" />
           </button>
 
           {/* ACCOUNT */}
@@ -398,9 +394,11 @@ const DevOpsLayout = () => {
                   : undefined
               }
             >
-              <Workflow
-                size={19}
-                strokeWidth={1.8}
+              <img
+                src={projectsIcon}
+                alt=""
+                aria-hidden="true"
+                className="sidebar-project-icon"
               />
 
               {!isSidebarCollapsed && (
@@ -410,88 +408,6 @@ const DevOpsLayout = () => {
               )}
             </button>
 
-            {/* PEOPLE */}
-
-            <button
-              type="button"
-              className="sidebar-item"
-              title={
-                isSidebarCollapsed
-                  ? "People"
-                  : undefined
-              }
-            >
-              <UsersRound
-                size={19}
-                strokeWidth={1.8}
-              />
-
-              {!isSidebarCollapsed && (
-                <span>
-                  People
-                </span>
-              )}
-            </button>
-
-            <div className="sidebar-divider" />
-
-            {/* ALERTS */}
-
-            <button
-              type="button"
-              className="sidebar-item alerts-item"
-              title={
-                isSidebarCollapsed
-                  ? "Alerts"
-                  : undefined
-              }
-            >
-              <Bell
-                size={18}
-                strokeWidth={1.8}
-              />
-
-              {!isSidebarCollapsed && (
-                <>
-                  <span>
-                    Alerts
-                  </span>
-
-                  <span className="alert-count">
-                    9+
-                  </span>
-                </>
-              )}
-
-              {isSidebarCollapsed && (
-                <span className="alert-count">
-                  9+
-                </span>
-              )}
-            </button>
-
-            {/* HELP */}
-
-            <button
-              type="button"
-              className="sidebar-item"
-              title={
-                isSidebarCollapsed
-                  ? "Help"
-                  : undefined
-              }
-            >
-              <HelpCircle
-                size={19}
-                strokeWidth={1.8}
-              />
-
-              {!isSidebarCollapsed && (
-                <span>
-                  Help
-                </span>
-              )}
-            </button>
           </nav>
         </aside>
 

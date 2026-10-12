@@ -11,12 +11,12 @@ export default defineConfig({
 
     proxy: {
       '/health': {
-        target: 'http://192.168.200.238:8000',
+        target: 'http://192.168.200.65:8000',
         changeOrigin: true,
         secure: false,
       },
       '/api': {
-        target: 'http://192.168.200.30:8000',
+        target: 'http://192.168.200.65:8000',
         changeOrigin: true,
         secure: false,
       },

@@ -71,6 +71,22 @@
   flex-shrink: 0;
 }
 
+.pipeline-run-status-row .pipeline-run-status-badge.failed {
+  color: #ef3f3f;
+}
+
+.pipeline-run-status-row .pipeline-run-status-badge.failed .pipeline-run-status-dot {
+  background: #ef3f3f;
+}
+
+.pipeline-run-status-row .pipeline-run-status-badge.passed {
+  color: #0a9c4e;
+}
+
+.pipeline-run-status-row .pipeline-run-status-badge.passed .pipeline-run-status-dot {
+  background: #12ad5c;
+}
+
 @keyframes pipeline-running-blink {
   0% {
     opacity: 1;
@@ -296,6 +312,8 @@
 
 .pipeline-stage-wrapper {
   position: relative;
+  display: flex;
+  flex-direction: column;
 
   /*
    * 210px is the actual card width.
@@ -305,7 +323,8 @@
   width: 285px;
   min-width: 285px;
 
-  height: 225px;
+  height: auto;
+  min-height: 226px;
 
   flex-shrink: 0;
 }
@@ -371,6 +390,33 @@
   mix-blend-mode: darken;
 }
 
+.pipeline-stage-success-icon {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 42px;
+}
+
+.pipeline-stage-success-icon-mask {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 27px;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+}
+
+.pipeline-stage-success-icon-mask img {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
 /* The completed PNG already contains its own green circular artwork. */
 
 .pipeline-running-stage-icon {
@@ -386,8 +432,8 @@
 
 .running-stage-dot {
   position: absolute;
-  width: 5px;
-  height: 5px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: #c7dcff;
   transform: translate(-50%, -50%);
@@ -481,6 +527,7 @@
   position: relative;
   width: 46px;
   height: 46px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -490,29 +537,11 @@
   box-sizing: border-box;
 }
 
-.pipeline-failed-heart {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #ef2f2f;
-  color: #ffffff;
-  font-size: 21px;
-  line-height: 1;
-  font-family: Arial, sans-serif;
-  transform: translateY(-1px);
-}
-
-.pipeline-failed-crack {
-  position: absolute;
-  width: 2px;
-  height: 19px;
-  background: #ffffff;
-  transform: rotate(28deg);
-  top: 14px;
-  left: 23px;
+.pipeline-failed-stage-icon img {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .pipeline-stage-pending-icon {
@@ -884,10 +913,10 @@
 ========================================================= */
 
 .pipeline-stage-view-all {
-  position: absolute;
-
-  left: 10px;
-  bottom: 0;
+  position: relative;
+  left: auto;
+  bottom: auto;
+  margin: 0 0 0 10px;
 
   width: 104px;
   height: 31px;
@@ -1546,7 +1575,7 @@
   background: #0b1220;
   color: #8290a4;
   font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -1556,7 +1585,7 @@
   border-bottom: 1px solid rgba(46, 60, 80, 0.45);
   color: #b9c5d4;
   font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .stage-log-table-row:last-child {
@@ -1851,6 +1880,7 @@
   width: 198px;
   min-width: 198px;
   height: 76px;
+  min-height: 76px;
 }
 
 .pipeline-stage-card-compact {
@@ -1871,6 +1901,21 @@
   height: 30px;
 }
 
+.pipeline-stage-card-compact .pipeline-stage-success-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-success-icon-mask {
+  width: 19px;
+  height: 19px;
+}
+
+.pipeline-stage-card-compact .pipeline-stage-success-icon-mask img {
+  width: 17px;
+  height: 17px;
+}
+
 .pipeline-stage-card-compact .pipeline-running-stage-icon {
   width: 30px;
   height: 30px;
@@ -1884,17 +1929,9 @@
   border-width: 1px;
 }
 
-.pipeline-stage-card-compact .pipeline-failed-heart {
-  width: 20px;
-  height: 20px;
-  font-size: 14px;
-}
-
-.pipeline-stage-card-compact .pipeline-failed-crack {
-  height: 13px;
-  top: 9px;
-  left: 15px;
-  width: 1.5px;
+.pipeline-stage-card-compact .pipeline-failed-stage-icon img {
+  width: 18px;
+  height: 18px;
 }
 
 .pipeline-stage-card-compact .pipeline-stage-pending-icon svg {
@@ -1977,8 +2014,8 @@
 }
 
 .pipeline-stage-card-compact .running-stage-dot {
-  width: 3px;
-  height: 3px;
+  width: 2px;
+  height: 2px;
 }
 
 .pipeline-stage-card-compact .running-stage-dot-1 { left: 50%; top: 11%; }
@@ -2035,10 +2072,12 @@
 
 .pipeline-run-group-wrapper {
   position: relative;
+  display: flex;
+  flex-direction: column;
 
   width: 285px;
   min-width: 285px;
-  height: 225px;
+  height: auto;
   flex-shrink: 0;
 }
 
@@ -2580,17 +2619,9 @@
   transform: translateX(-50%);
 }
 
-.pipeline-run-group-status-circle .pipeline-failed-heart {
-  width: 21px;
-  height: 21px;
-  font-size: 15px;
-}
-
-.pipeline-run-group-status-circle .pipeline-failed-crack {
-  top: 7px;
-  left: 15px;
-  width: 1.5px;
-  height: 17px;
+.pipeline-run-group-status-circle .pipeline-failed-stage-icon img {
+  width: 20px;
+  height: 20px;
 }
 
 .pipeline-run-group-status-circle .pipeline-heart-failed {
@@ -2601,10 +2632,6 @@
   border-color: #2879ff;
   color: #2879ff;
   animation: pipeline-heart-running-pulse 1.5s ease-in-out infinite;
-}
-
-.pipeline-run-group-status-circle .pipeline-heart-running .pipeline-failed-heart {
-  background: #2879ff;
 }
 
 @keyframes pipeline-heart-running-pulse {
@@ -3104,13 +3131,13 @@
 .pipeline-run-group-wrapper {
   width: 285px;
   min-width: 285px;
-  height: 225px;
+  height: auto;
 }
 
 .pipeline-run-group-card {
   width: 225px;
-  height: 195px;
-  min-height: 0;
+  height: auto;
+  min-height: 195px;
   border-radius: 7px;
 }
 
@@ -3137,19 +3164,6 @@
 
 .pipeline-run-group-status-circle .pipeline-failed-stage-icon::after {
   content: none;
-}
-
-.pipeline-run-group-status-circle .pipeline-failed-heart {
-  width: 30px;
-  height: 30px;
-  font-size: 21px;
-}
-
-.pipeline-run-group-status-circle .pipeline-failed-crack {
-  top: 14px;
-  left: 23px;
-  width: 2px;
-  height: 19px;
 }
 
 .pipeline-run-group-header {
@@ -3181,12 +3195,13 @@
 }
 
 .pipeline-run-group-content {
-  height: 100%;
+  height: auto;
 }
 
 .pipeline-run-group-stages {
-  flex: 1;
+  flex: none;
   padding: 2px 13px 6px;
+  overflow: visible;
 }
 
 .pipeline-run-group-stage {
@@ -3229,13 +3244,13 @@
 }
 
 .pipeline-run-group-view-all {
-  position: absolute;
-  left: 10px;
-  bottom: 0;
+  position: relative;
+  left: auto;
+  bottom: auto;
   width: 104px;
   height: 31px;
   gap: 5px;
-  margin: 0;
+  margin: 0 0 0 10px;
   font-size: 10px;
 }
 
@@ -3263,5 +3278,3 @@
 .pipeline-group-flow-arrow::after {
   content: none;
 }
-
-

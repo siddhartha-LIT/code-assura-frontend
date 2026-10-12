@@ -1,9 +1,7 @@
 import {
   CalendarDays,
-  CheckCircle2,
   CircleGauge,
   Eye,
-  Circle,
   GitBranch,
   MoreHorizontal,
   Play,
@@ -20,6 +18,7 @@ import {
 
 import { api } from "../../../api/client";
 import type { PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
+import checkCircleIcon from "../../../assets/logo/checkcircle.svg";
 
 import "./ProjectDetails.css";
 
@@ -313,11 +312,12 @@ const ProjectDetails = () => {
 
                   <td>
                     <div className="pipeline-name-cell">
-                        {latestRun?.status === "PASSED" ? <CheckCircle2
-                        className="pipeline-success-icon"
-                        size={20}
-                        strokeWidth={2}
-                      /> : <Circle size={20} className="pipeline-neutral-icon" />}
+                      <img
+                        src={checkCircleIcon}
+                        alt=""
+                        aria-hidden="true"
+                        className="pipeline-icon"
+                      />
 
                       <div className="pipeline-name-details">
                         <strong>

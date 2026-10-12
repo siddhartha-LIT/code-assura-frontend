@@ -19,6 +19,8 @@ import {
   ShieldCheck,
   TestTube2,
 } from "lucide-react";
+import heartCrackIcon from "../../../assets/logo/heart-crack.svg";
+import heartCircleCheckIcon from "../../../assets/logo/heartcirclecheck.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
@@ -761,11 +763,12 @@ const PipelineRun = () => {
         >
           <div className="pipeline-stage-status-circle">
             {stage.status === "Passed" && (
-              <img
-                src={completedStagePng}
-                alt=""
-                className="pipeline-stage-status-image"
-              />
+              <span className="pipeline-stage-success-icon" aria-hidden="true">
+                <img src={completedStagePng} alt="" className="pipeline-stage-status-image" />
+                <span className="pipeline-stage-success-icon-mask">
+                  <img src={heartCircleCheckIcon} alt="" />
+                </span>
+              </span>
             )}
 
             {stage.status === "Running" && <RunningStageIcon />}
@@ -955,17 +958,17 @@ const PipelineRun = () => {
                   ))}
                 </div>
 
-                <button
-                  type="button"
-                  className="pipeline-run-group-view-all"
-                  onClick={() => applyGroupSelection(group.id)}
-                >
-                  <Layers3 size={15} />
-                  View all
-                  <span className="view-all-arrow">›</span>
-                </button>
               </div>
             </section>
+            <button
+              type="button"
+              className="pipeline-run-group-view-all"
+              onClick={() => applyGroupSelection(group.id)}
+            >
+              <Layers3 size={15} />
+              View all
+              <span className="view-all-arrow">›</span>
+            </button>
             {groupIndex < groups.length - 1 && <div className="pipeline-group-flow-arrow" aria-hidden="true" />}
           </div>
         );
@@ -1428,8 +1431,7 @@ function RunningStageIcon() {
 function FailedStageIcon() {
   return (
     <span className="pipeline-failed-stage-icon" aria-label="Failed">
-      <span className="pipeline-failed-heart">♥</span>
-      <span className="pipeline-failed-crack" />
+      <img src={heartCrackIcon} alt="" aria-hidden="true" />
     </span>
   );
 }

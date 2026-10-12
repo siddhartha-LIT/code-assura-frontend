@@ -72,7 +72,7 @@
 }
 
 .devops-logo {
-  width: 96px;
+  width: 34px;
   height: auto;
   max-height: 34px;
   object-fit: contain;
@@ -468,6 +468,13 @@
   flex-shrink: 0;
 }
 
+.sidebar-project-icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
 
 /* =========================================================
    ACTIVE SIDEBAR ITEM
@@ -481,52 +488,6 @@
 
 .sidebar-item-active:hover {
   background: rgba(214, 224, 236, 0.82);
-}
-
-
-/* =========================================================
-   SIDEBAR DIVIDER
-========================================================= */
-
-.sidebar-divider {
-  width: 100%;
-  height: 1px;
-
-  margin: 8px 0 9px;
-
-  background: rgba(178, 198, 216, 0.65);
-}
-
-
-/* =========================================================
-   ALERT COUNT
-========================================================= */
-
-.alerts-item {
-  padding-right: 8px;
-}
-
-.alert-count {
-  margin-left: auto;
-
-  min-width: 26px;
-  height: 18px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  padding: 0 7px;
-
-  border-radius: 10px;
-
-  background: #2864e8;
-  color: #ffffff;
-
-  font-size: 10px;
-  font-weight: 600;
-
-  box-sizing: border-box;
 }
 
 
@@ -770,31 +731,6 @@
 
 
 /* =========================================================
-   COLLAPSED ALERT COUNT
-========================================================= */
-
-.devops-sidebar-collapsed
-.alerts-item {
-  position: relative;
-}
-
-.devops-sidebar-collapsed
-.alert-count {
-  position: absolute;
-
-  top: 1px;
-  right: 2px;
-
-  min-width: 20px;
-  height: 16px;
-
-  padding: 0 4px;
-
-  font-size: 9px;
-}
-
-
-/* =========================================================
    RESPONSIVE
 ========================================================= */
 
@@ -876,27 +812,8 @@
     padding: 0;
   }
 
-  .sidebar-item span:not(.alert-count) {
+  .sidebar-item span {
     display: none;
-  }
-
-  .alert-count {
-    position: absolute;
-
-    top: 1px;
-    right: 2px;
-
-    min-width: 20px;
-    height: 16px;
-
-    padding: 0 4px;
-
-    font-size: 9px;
-  }
-
-  .sidebar-divider {
-    margin-left: 2px;
-    margin-right: 2px;
   }
 
   .workspace-selector {

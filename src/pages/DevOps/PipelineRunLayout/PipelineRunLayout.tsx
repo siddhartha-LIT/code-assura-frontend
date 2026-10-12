@@ -1,22 +1,12 @@
 import {
-  AlertCircle,
-  Bell,
   Box,
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  FolderGit2,
-  HelpCircle,
   Home,
-  LayoutDashboard,
   Play,
-  PlaySquare,
   RefreshCw,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  UserRoundCog,
   Workflow,
 } from "lucide-react";
 
@@ -33,9 +23,9 @@ import { TERMINAL_STATUSES } from "../../../api/types";
 import type { PipelineSummary, Run, RunLogRecord } from "../../../api/types";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
-import userIcon from "../../../assets/logo/1.png";
-import settingsIcon from "../../../assets/logo/2.png";
-import accountIcon from "../../../assets/logo/3.png";
+import userIcon from "../../../assets/logo/Profile1.svg";
+import settingsIcon from "../../../assets/logo/Settings.svg";
+import accountIcon from "../../../assets/logo/Profile2.svg";
 
 import "./PipelineRunLayout.css";
 
@@ -85,8 +75,6 @@ const PipelineRunLayout = () => {
   const { projectId, runId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const isCdFlowEnabled = false;
-
   const [isPipelineDropdownOpen, setIsPipelineDropdownOpen] =
     useState(false);
 
@@ -255,44 +243,9 @@ const PipelineRunLayout = () => {
   };
   const sidebarItems = [
     {
-      label: "Overview",
-      icon: LayoutDashboard,
-    },
-    {
       label: "Pipelines",
       icon: Workflow,
       active: true,
-    },
-    {
-      label: "Execution",
-      icon: PlaySquare,
-    },
-  ];
-
-  const projectItems = [
-    {
-      label: "Builds",
-      icon: SlidersHorizontal,
-    },
-    {
-      label: "Feature Management",
-      icon: Settings,
-    },
-    {
-      label: "Security",
-      icon: ShieldCheck,
-    },
-    {
-      label: "AIDI Insights",
-      icon: AlertCircle,
-    },
-    {
-      label: "Code Repository",
-      icon: FolderGit2,
-    },
-    {
-      label: "Error Tracking",
-      icon: AlertCircle,
     },
   ];
 
@@ -372,7 +325,6 @@ const PipelineRunLayout = () => {
               className="pipeline-run-settings-icon"
             />
 
-            <span className="settings-dot" />
           </button>
 
           {/* Account */}
@@ -574,116 +526,6 @@ const PipelineRunLayout = () => {
               })}
             </div>
 
-            <div className="pipeline-run-divider" />
-
-            {/* Project navigation */}
-            <div className="pipeline-run-sidebar-section">
-              {projectItems.map((item) => {
-                const Icon = item.icon;
-
-                return (
-                  <div
-                    key={item.label}
-                    className="pipeline-run-sidebar-item"
-                    title={
-                      isSidebarCollapsed
-                        ? item.label
-                        : undefined
-                    }
-                  >
-                    <Icon size={18} />
-                    <span>{item.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="pipeline-run-divider" />
-
-            {isCdFlowEnabled && (
-              <>
-                {/* CD Configure */}
-                <button
-                  type="button"
-                  className="pipeline-run-sidebar-item pipeline-run-cd-configure-link"
-                  onClick={() => {
-                    navigate(
-                      `/devops/projects/${projectId}/configure?mode=cd`
-                    );
-                  }}
-                  title={
-                    isSidebarCollapsed
-                      ? "CD Configure"
-                      : undefined
-                  }
-                >
-                  <Settings size={18} />
-                  <span>CD Configure</span>
-                </button>
-
-                <div className="pipeline-run-divider" />
-              </>
-            )}
-
-            {/* Account */}
-            <div className="pipeline-run-sidebar-section">
-              <div
-                className="pipeline-run-sidebar-item"
-                title={
-                  isSidebarCollapsed
-                    ? "Account Settings"
-                    : undefined
-                }
-              >
-                <UserRoundCog size={18} />
-                <span>Account Settings</span>
-              </div>
-
-              <div
-                className="pipeline-run-sidebar-item"
-                title={
-                  isSidebarCollapsed
-                    ? "Organization Settings"
-                    : undefined
-                }
-              >
-                <Box size={18} />
-                <span>Organization Settings</span>
-              </div>
-            </div>
-
-            <div className="pipeline-run-divider" />
-
-            {/* Bottom navigation */}
-            <div className="pipeline-run-sidebar-section">
-              <div
-                className="pipeline-run-sidebar-item pipeline-run-alert-item"
-                title={
-                  isSidebarCollapsed
-                    ? "Alerts"
-                    : undefined
-                }
-              >
-                <Bell size={18} />
-                <span>Alerts</span>
-
-                <span className="pipeline-run-alert-count">
-                  9+
-                </span>
-              </div>
-
-              <div
-                className="pipeline-run-sidebar-item"
-                title={
-                  isSidebarCollapsed
-                    ? "Help"
-                    : undefined
-                }
-              >
-                <HelpCircle size={18} />
-                <span>Help</span>
-              </div>
-            </div>
           </nav>
         </aside>
 
