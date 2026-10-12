@@ -9,11 +9,12 @@ export interface Page<T> {
 }
 
 export interface ApiErrorBody {
-  error: {
+  error?: {
     code: string;
     message: string;
     details?: { location: (string | number)[]; message: string; type: string }[];
   };
+  detail?: string | { msg?: string }[];
 }
 
 export type ProjectStatus = "not_configured" | "success" | "failed";
@@ -207,6 +208,29 @@ export type ExecutionStatus =
   | "PENDING" | "QUEUED" | "RUNNING" | "PASSED" | "FAILED"
   | "BLOCKED" | "WAITING_APPROVAL" | "CANCELLED" | "SKIPPED";
 export const TERMINAL_STATUSES: ExecutionStatus[] = ["PASSED", "FAILED", "BLOCKED", "CANCELLED", "SKIPPED"];
+export interface StepLogEntry {
+  id?: UUID;
+  stream: "stdout" | "stderr";
+  level: "DEBUG" | "INFO" | "SUCCESS" | "WARNING" | "ERROR" | "FATAL";
+  message: string;
+  sequence?: number;
+  run_sequence?: number;
+  created_at?: ISODate;
+}
+export interface RunLogRecord extends StepLogEntry {
+  id: UUID;
+  pipeline_run_id: UUID;
+  step_run_id: UUID;
+  sequence: number;
+  run_sequence: number;
+  content: string;
+  created_at: ISODate;
+}
+export interface RunLogPage {
+  entries: RunLogRecord[];
+  next_sequence: number;
+  has_more: boolean;
+}
 export interface RunCreate {
   config_version_id?: UUID | null;
   source_commit?: string | null;
@@ -231,6 +255,8 @@ export interface StepRun {
   exit_code: number | null;
   stdout: string;
   stderr: string;
+  log_entries?: StepLogEntry[];
+  logs_truncated?: boolean;
 }
 export interface StageCounters {
   total_steps: number;
@@ -283,3 +309,15 @@ export interface RunSummary {
   counters: RunCounters;
 }
 export interface Run extends RunSummary { stages: StageRun[]; }
+
+export interface RunArtifact {
+  id: UUID;
+  run_id: UUID;
+  stage_definition_id: string;
+  step_definition_id: string;
+  name: string;
+  relative_path: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: ISODate;
+}

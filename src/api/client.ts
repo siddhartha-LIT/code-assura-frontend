@@ -7,19 +7,22 @@ export class ApiError extends Error {
   readonly body: T.ApiErrorBody | null;
 
   constructor(status: number, body: T.ApiErrorBody | null) {
-    super(body?.error.message ?? `HTTP ${status}`);
+    const validationMessage = Array.isArray(body?.detail)
+      ? body.detail.map((item) => item.msg).filter(Boolean).join("; ")
+      : undefined;
+    super(body?.error?.message ?? (typeof body?.detail === "string" ? body.detail : validationMessage) ?? `HTTP ${status}`);
     this.status = status;
     this.body = body;
     this.name = "ApiError";
   }
 
   get code() {
-    return this.body?.error.code;
+    return this.body?.error?.code;
   }
 
   fieldErrors(): Record<string, string> {
     const errors: Record<string, string> = {};
-    for (const detail of this.body?.error.details ?? []) {
+    for (const detail of this.body?.error?.details ?? []) {
       errors[detail.location.filter((part) => part !== "body").join(".")] = detail.message;
     }
     return errors;
@@ -43,6 +46,20 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(response.status, data as T.ApiErrorBody | null);
   }
   return data as R;
+}
+
+async function requestText(path: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(path);
+  } catch {
+    throw new Error("Unable to reach the backend. Check that it is running and try again.");
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as T.ApiErrorBody | null;
+    throw new ApiError(response.status, body);
+  }
+  return response.text();
 }
 
 const page = (offset = 0, limit = 25) => `?offset=${offset}&limit=${limit}`;
@@ -102,6 +119,17 @@ export const api = {
   listRuns: (pipelineId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.RunSummary>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs${page(offset, limit)}`),
   getRun: (id: T.UUID) => request<T.Run>("GET", `${V1}/runs/${encodeURIComponent(id)}`),
+  getRunLogs: (id: T.UUID, afterSequence = 0, limit = 250, stepRunId?: T.UUID) => {
+    const params = new URLSearchParams({
+      after_sequence: String(afterSequence),
+      limit: String(limit),
+    });
+    if (stepRunId) params.set("step_run_id", stepRunId);
+    return request<T.RunLogPage>(
+      "GET",
+      `${V1}/runs/${encodeURIComponent(id)}/logs?${params.toString()}`,
+    );
+  },
   executeRun: (id: T.UUID) => request<T.Run>("POST", `${V1}/runs/${encodeURIComponent(id)}/execute`),
   listStages: (runId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.StageRunSummary>>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages${page(offset, limit)}`),
@@ -109,4 +137,10 @@ export const api = {
     request<T.StageRun>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}`),
   getStep: (runId: T.UUID, stageId: string, stepId: string) =>
     request<T.StepRun>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}/steps/${encodeURIComponent(stepId)}`),
+  listRunArtifacts: (runId: T.UUID, offset = 0, limit = 100) =>
+    request<T.Page<T.RunArtifact>>("GET", `${V1}/runs/${encodeURIComponent(runId)}/artifacts${page(offset, limit)}`),
+  getRunArtifactContent: (runId: T.UUID, artifactId: T.UUID) =>
+    requestText(`${V1}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/content`),
+  getRunArtifactDownloadUrl: (runId: T.UUID, artifactId: T.UUID) =>
+    `${V1}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/download`,
 };

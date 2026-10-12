@@ -19,28 +19,36 @@ import {
   ShieldCheck,
   TestTube2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../../../api/client";
-import type { ExecutionStatus, ResolvedDefinition, StageRun, StepRun } from "../../../api/types";
+import { TERMINAL_STATUSES } from "../../../api/types";
+import type { ExecutionStatus, ResolvedDefinition, RunArtifact, StageRun, StepRun } from "../../../api/types";
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepGif from "../../../assets/pipeline/running-step.gif";
 import completedStagePng from "../../../assets/pipeline/completed-stage.png";
+import {
+  dependencyStrategies,
+  getStepVisualStatus,
+  type StepVisualStatus,
+} from "./dependencyStatus";
 
 import "./PipelineRun.css";
 
-type StepStatus = "passed" | "running" | "pending" | "failed";
-
 interface PipelineStep {
   name: string;
-  status: StepStatus;
+  status: StepVisualStatus;
   duration: string;
   stdout?: string;
   stderr?: string;
+  logEntries?: StepRun["log_entries"];
+  logsTruncated?: boolean;
   command?: string[] | null;
   startedAt?: string | null;
+  finishedAt?: string | null;
+  elapsedSeconds?: number;
 }
 
 interface PipelineStage {
@@ -50,117 +58,12 @@ interface PipelineStage {
   total: number;
   status: "Passed" | "Running" | "Pending" | "Failed";
   duration: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  elapsedSeconds?: number;
   icon: ComponentType<{ size?: number; strokeWidth?: number }>;
   steps: PipelineStep[];
 }
-
-const cdStages: PipelineStage[] = [
-  {
-    name: "DEV",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "04m 12s",
-    icon: GitBranch,
-    steps: [
-      { name: "Update DEV GitOps", status: "passed", duration: "0m 38s" },
-      { name: "Argo CD sync", status: "passed", duration: "1m 05s" },
-      { name: "Deploy to cluster", status: "passed", duration: "1m 12s" },
-      { name: "Health check", status: "passed", duration: "0m 44s" },
-      { name: "Health check", status: "passed", duration: "0m 33s" },
-    ],
-  },
-  {
-    name: "DEV GATE",
-    completed: 5,
-    total: 5,
-    status: "Passed",
-    duration: "04m 12s",
-    icon: ShieldCheck,
-    steps: [
-      { name: "Deployment passed", status: "passed", duration: "0m 38s" },
-      { name: "Health passed", status: "passed", duration: "1m 05s" },
-      { name: "Smoke tests passed", status: "passed", duration: "1m 12s" },
-      { name: "Promote to QA", status: "passed", duration: "0m 44s" },
-      { name: "Trigger identified", status: "passed", duration: "0m 33s" },
-    ],
-  },
-  {
-    name: "QA",
-    completed: 3,
-    total: 5,
-    status: "Running",
-    duration: "02m 47s",
-    icon: TestTube2,
-    steps: [
-      { name: "Deploy to QA", status: "passed", duration: "0m 38s" },
-      { name: "Run regression tests", status: "passed", duration: "1m 05s" },
-      { name: "Security scan", status: "running", duration: "0m 12s" },
-      { name: "Generate report", status: "pending", duration: "" },
-      { name: "Trigger prod gate", status: "pending", duration: "" },
-    ],
-  },
-  {
-    name: "QA GATE",
-    completed: 2,
-    total: 5,
-    status: "Failed",
-    duration: "01m 32s",
-    icon: CircleX,
-    steps: [
-      { name: "QA sign-off", status: "passed", duration: "0m 38s" },
-      { name: "Critical defects = 0", status: "passed", duration: "1m 05s" },
-      { name: "Promote to UAT", status: "failed", duration: "1m 12s" },
-      { name: "Rollback readiness", status: "pending", duration: "" },
-      { name: "Evidence captured", status: "pending", duration: "" },
-    ],
-  },
-  {
-    name: "UAT / PRE-PROD",
-    completed: 0,
-    total: 5,
-    status: "Pending",
-    duration: "",
-    icon: Layers3,
-    steps: [
-      { name: "Promote same digest", status: "pending", duration: "" },
-      { name: "GitOps deployment", status: "pending", duration: "" },
-      { name: "Business validation", status: "pending", duration: "" },
-      { name: "Performance validation", status: "pending", duration: "" },
-      { name: "Operational readiness", status: "pending", duration: "" },
-    ],
-  },
-  {
-    name: "PROD GATE",
-    completed: 0,
-    total: 5,
-    status: "Pending",
-    duration: "",
-    icon: ShieldCheck,
-    steps: [
-      { name: "Risk evaluation", status: "pending", duration: "" },
-      { name: "Approval", status: "pending", duration: "" },
-      { name: "Rollback ready", status: "pending", duration: "" },
-      { name: "Release authorized", status: "pending", duration: "" },
-      { name: "Operational readiness", status: "pending", duration: "" },
-    ],
-  },
-  {
-    name: "PRODUCTION",
-    completed: 0,
-    total: 5,
-    status: "Pending",
-    duration: "",
-    icon: Box,
-    steps: [
-      { name: "Promote same digest", status: "pending", duration: "" },
-      { name: "Argo CD sync", status: "pending", duration: "" },
-      { name: "Rolling / Canary deployment", status: "pending", duration: "" },
-      { name: "Health validation", status: "pending", duration: "" },
-      { name: "Production smoke test", status: "pending", duration: "" },
-    ],
-  },
-];
 
 const getStageStatusClass = (status: PipelineStage["status"]) => {
   switch (status) {
@@ -186,9 +89,40 @@ const getStatus = (status: ExecutionStatus): PipelineStage["status"] => {
 };
 
 const formatDuration = (durationSeconds: number) => {
-  const minutes = Math.floor(durationSeconds / 60);
-  const seconds = Math.floor(durationSeconds % 60);
-  return `${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+  const safeSeconds = Number.isFinite(durationSeconds)
+    ? Math.max(0, Math.floor(durationSeconds))
+    : 0;
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  const minuteAndSecond = `${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+  return hours > 0
+    ? `${String(hours).padStart(2, "0")}h ${minuteAndSecond}`
+    : minuteAndSecond;
+};
+
+const timestampMs = (value?: string | null) => {
+  if (!value) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const elapsedSeconds = (
+  startedAt: string | null | undefined,
+  finishedAt: string | null | undefined,
+  fallbackSeconds: number | null | undefined,
+  isLive: boolean,
+  currentTime: number,
+) => {
+  const start = timestampMs(startedAt);
+  const finish = timestampMs(finishedAt);
+  if (start != null) {
+    const end = isLive ? currentTime : finish;
+    if (end != null) return Math.max(0, (end - start) / 1000);
+  }
+  return fallbackSeconds != null && Number.isFinite(fallbackSeconds)
+    ? Math.max(0, fallbackSeconds)
+    : null;
 };
 
 const getRunStageIcon = (name: string): PipelineStage["icon"] => {
@@ -200,42 +134,290 @@ const getRunStageIcon = (name: string): PipelineStage["icon"] => {
   return FileCode2;
 };
 
-const mapStep = (step: StepRun): PipelineStep => ({
-  name: step.name,
-  status: getStatus(step.status).toLowerCase() as StepStatus,
-  duration: step.duration_seconds == null ? "" : formatDuration(step.duration_seconds),
-  stdout: step.stdout,
-  stderr: step.stderr,
-  command: step.command,
-  startedAt: step.started_at,
-});
+const mapStep = (
+  step: StepRun,
+  currentTime: number,
+  selectedDependencyStrategy?: string,
+): PipelineStep => {
+  const durationSeconds = elapsedSeconds(
+    step.started_at,
+    step.finished_at,
+    step.duration_seconds,
+    step.status === "RUNNING",
+    currentTime,
+  );
+  return {
+    name: step.name,
+    status: getStepVisualStatus(
+      step.status,
+      step.step_definition_id,
+      selectedDependencyStrategy,
+    ),
+    duration: durationSeconds == null ? "" : formatDuration(durationSeconds),
+    stdout: step.stdout,
+    stderr: step.stderr,
+    logEntries: step.log_entries,
+    logsTruncated: step.logs_truncated,
+    command: step.command,
+    startedAt: step.started_at,
+    finishedAt: step.finished_at,
+    elapsedSeconds: durationSeconds ?? undefined,
+  };
+};
 
-const mapStage = (stage: StageRun): PipelineStage => ({
-  id: stage.stage_definition_id,
-  name: stage.name,
-  completed: stage.counters.completed_steps,
-  total: stage.counters.total_steps,
-  status: getStatus(stage.status),
-  duration: stage.steps.reduce((total, step) => total + (step.duration_seconds ?? 0), 0)
-    ? formatDuration(stage.steps.reduce((total, step) => total + (step.duration_seconds ?? 0), 0))
-    : "",
-  icon: getRunStageIcon(stage.name),
-  steps: stage.steps.map(mapStep),
-});
+const mapStage = (stage: StageRun, currentTime: number): PipelineStage => {
+  const selectedDependencyStrategy = stage.stage_definition_id === "dependency_file_validation"
+    ? stage.steps.find(
+        (step) => step.status === "PASSED" && dependencyStrategies.includes(
+          step.step_definition_id as (typeof dependencyStrategies)[number],
+        ),
+      )?.step_definition_id
+    : undefined;
+  const steps = stage.steps.map((step) => mapStep(
+    step,
+    currentTime,
+    selectedDependencyStrategy,
+  ));
+  const stepDurations = steps
+    .map((step) => step.elapsedSeconds)
+    .filter((duration): duration is number => duration != null);
+  const durationSeconds = elapsedSeconds(
+    stage.started_at,
+    stage.finished_at,
+    stage.duration_seconds,
+    stage.status === "RUNNING",
+    currentTime,
+  ) ?? (stepDurations.length ? stepDurations.reduce((total, duration) => total + duration, 0) : null);
+  return {
+    id: stage.stage_definition_id,
+    name: stage.name,
+    completed: stage.counters.completed_steps,
+    total: stage.counters.total_steps,
+    status: getStatus(stage.status),
+    duration: durationSeconds == null ? "" : formatDuration(durationSeconds),
+    startedAt: stage.started_at,
+    finishedAt: stage.finished_at,
+    elapsedSeconds: durationSeconds ?? undefined,
+    icon: getRunStageIcon(stage.name),
+    steps,
+  };
+};
 
-const getStageEnvironment = (run: NonNullable<PipelineRunOutletContext["run"]>) => [
-  ["Branch", run.source_branch ?? "—"],
-  ["Commit", run.source_commit ?? "—"],
-  ["Trigger", run.trigger_type ?? "—"],
-  ["Triggered by", run.triggered_by ?? "—"],
-];
+const getGroupDurationSeconds = (
+  stages: PipelineStage[],
+  currentTime: number,
+) => {
+  const starts = stages
+    .map((stage) => timestampMs(stage.startedAt))
+    .filter((timestamp): timestamp is number => timestamp != null);
+  const fallbackDurations = stages
+    .map((stage) => stage.elapsedSeconds)
+    .filter((duration): duration is number => duration != null);
+  if (!starts.length) {
+    return fallbackDurations.length
+      ? fallbackDurations.reduce((total, duration) => total + duration, 0)
+      : null;
+  }
+
+  const start = Math.min(...starts);
+  if (stages.some((stage) => stage.status === "Running")) {
+    return Math.max(0, (currentTime - start) / 1000);
+  }
+
+  const finishes = stages
+    .map((stage) => timestampMs(stage.finishedAt))
+    .filter((timestamp): timestamp is number => timestamp != null);
+  if (finishes.length) return Math.max(0, (Math.max(...finishes) - start) / 1000);
+  return fallbackDurations.length
+    ? fallbackDurations.reduce((total, duration) => total + duration, 0)
+    : null;
+};
+
+const REPORT_PATHS = new Set([
+  ".sdlc/junit.xml",
+  ".sdlc/coverage.xml",
+  ".sdlc/gitleaks.json",
+  ".sdlc/semgrep.json",
+  ".sdlc/bandit.json",
+  ".sdlc/pip-audit.json",
+  ".sdlc/trivy-repository.json",
+  ".sdlc/trivy-image.json",
+]);
+
+type JsonRecord = Record<string, unknown>;
+type ReportField = { label: string; value: string };
+type ReportFinding = { fields: ReportField[] };
+type ReportView = { headline: string; findings: ReportFinding[]; raw: string };
+type LoadedReport = { artifact: RunArtifact; view?: ReportView; error?: string };
+
+const isRecord = (value: unknown): value is JsonRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const displayValue = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    const values: string[] = value.map(displayValue).filter(Boolean);
+    return values.length ? values.join(", ") : "";
+  }
+  return "";
+};
+
+const reportFields = (values: Array<[string, unknown]>): ReportField[] =>
+  values
+    .map(([label, value]) => ({ label, value: displayValue(value) }))
+    .filter((field) => field.value !== "");
+
+const sensitiveKey = /secret|password|token|credential|api[_-]?key|private[_-]?key|authorization|match/i;
+
+const redactJson = (value: unknown, key = ""): unknown => {
+  if (sensitiveKey.test(key) && value != null) return "[REDACTED]";
+  if (Array.isArray(value)) return value.map((item) => redactJson(item));
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([childKey, childValue]) => [
+        childKey,
+        redactJson(childValue, childKey),
+      ]),
+    );
+  }
+  return value;
+};
+
+const redactText = (content: string) => content.replace(
+  /(secret|password|token|credential|api[_-]?key|private[_-]?key|authorization)\s*[:=]\s*([^\s,;]+)/gi,
+  "$1=[REDACTED]",
+);
+
+const jsonArray = (value: unknown) => Array.isArray(value)
+  ? value.filter(isRecord)
+  : [];
+
+const buildJsonReportView = (artifact: RunArtifact, parsed: unknown): ReportView => {
+  const redacted = redactJson(parsed);
+  const root = isRecord(redacted) ? redacted : {};
+  const path = artifact.relative_path.replace(/\\/g, "/");
+  let findings: ReportFinding[] = [];
+
+  if (path.endsWith("gitleaks.json")) {
+    const entries = jsonArray(redacted).length ? jsonArray(redacted) : jsonArray(root.findings);
+    findings = entries.map((item) => ({ fields: reportFields([
+      ["Rule", item.RuleID ?? item.Rule ?? item.rule_id],
+      ["Description", item.Description ?? item.description],
+      ["File", item.File ?? item.file],
+      ["Line", item.StartLine ?? item.Line ?? item.line],
+    ]) }));
+  } else if (path.endsWith("semgrep.json")) {
+    findings = jsonArray(root.results).map((item) => {
+      const extra = isRecord(item.extra) ? item.extra : {};
+      const start = isRecord(item.start) ? item.start : {};
+      return { fields: reportFields([
+        ["Rule", item.check_id],
+        ["Severity", extra.severity],
+        ["File", item.path],
+        ["Line", start.line],
+        ["Message", extra.message],
+      ]) };
+    });
+  } else if (path.endsWith("bandit.json")) {
+    findings = jsonArray(root.results).map((item) => ({ fields: reportFields([
+      ["Severity", item.issue_severity],
+      ["Confidence", item.issue_confidence],
+      ["Test ID", item.test_id],
+      ["File", item.filename],
+      ["Line", item.line_number],
+      ["Issue", item.issue_text],
+    ]) }));
+  } else if (path.endsWith("pip-audit.json")) {
+    const dependencies = jsonArray(redacted).length ? jsonArray(redacted) : jsonArray(root.dependencies);
+    findings = dependencies.flatMap((dependency) =>
+      jsonArray(dependency.vulns ?? dependency.vulnerabilities).map((vulnerability) => ({
+        fields: reportFields([
+          ["Dependency", dependency.name],
+          ["Installed version", dependency.version],
+          ["Vulnerability", vulnerability.id ?? vulnerability.vulnerability_id],
+          ["Fixed versions", vulnerability.fix_versions ?? vulnerability.fixed_versions],
+        ]),
+      })),
+    );
+  } else if (path.includes("trivy-")) {
+    findings = jsonArray(root.Results ?? root.results).flatMap((result) =>
+      jsonArray(result.Vulnerabilities ?? result.vulnerabilities).map((vulnerability) => ({
+        fields: reportFields([
+          ["Target", result.Target ?? result.target],
+          ["Vulnerability", vulnerability.VulnerabilityID ?? vulnerability.vulnerability_id],
+          ["Package", vulnerability.PkgName ?? vulnerability.package],
+          ["Installed version", vulnerability.InstalledVersion ?? vulnerability.installed_version],
+          ["Fixed version", vulnerability.FixedVersion ?? vulnerability.fixed_version],
+          ["Severity", vulnerability.Severity ?? vulnerability.severity],
+        ]),
+      })),
+    );
+  }
+
+  return {
+    headline: `${findings.length} finding${findings.length === 1 ? "" : "s"}`,
+    findings,
+    raw: JSON.stringify(redacted, null, 2),
+  };
+};
+
+const buildXmlReportView = (artifact: RunArtifact, content: string): ReportView => {
+  const redacted = redactText(content);
+  const document = new DOMParser().parseFromString(redacted, "application/xml");
+  const root = document.documentElement;
+  if (root.nodeName === "parsererror") {
+    return { headline: "Report text", findings: [], raw: redacted };
+  }
+  const path = artifact.relative_path.replace(/\\/g, "/");
+  const attributes = path.endsWith("coverage.xml")
+    ? ["line-rate", "branch-rate", "lines-covered", "lines-valid"]
+    : ["tests", "failures", "errors", "skipped", "time"];
+  const fields = reportFields(attributes.map((attribute) => [attribute, root.getAttribute(attribute)]));
+  return {
+    headline: path.endsWith("coverage.xml") ? "Coverage summary" : "Test summary",
+    findings: fields.length ? [{ fields }] : [],
+    raw: redacted,
+  };
+};
+
+const buildReportView = (artifact: RunArtifact, content: string): ReportView => {
+  if (artifact.content_type.includes("json") || artifact.name.endsWith(".json")) {
+    try {
+      return buildJsonReportView(artifact, JSON.parse(content));
+    } catch {
+      return { headline: "Report text", findings: [], raw: redactText(content) };
+    }
+  }
+  return buildXmlReportView(artifact, content);
+};
 
 const getStageLogRows = (stage: PipelineStage) => stage.steps.flatMap((step) => {
   const timestamp = step.startedAt ? new Date(step.startedAt).toLocaleTimeString() : "—";
-  const stdout = (step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "INFO" }));
-  const stderr = (step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "ERROR" }));
-  return [...stdout, ...stderr].map((entry) => ({ ...entry, timestamp, stepName: step.name }));
+  const entries = step.logEntries?.length
+    ? step.logEntries
+    : [
+        ...(step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "INFO", created_at: undefined })),
+        ...(step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((message) => ({ message, level: "ERROR", created_at: undefined })),
+      ];
+  return entries.map((entry) => ({
+    ...entry,
+    timestamp: entry.created_at ? new Date(entry.created_at).toLocaleTimeString() : timestamp,
+    stepName: step.name,
+  }));
 });
+
+const formatStageLogs = (stage: PipelineStage) => {
+  const rows = getStageLogRows(stage);
+  if (!rows.length) return "No output has been recorded.\n";
+  return `${rows.map((entry) =>
+    `${entry.timestamp} [${entry.level}] [${stage.name}] [${entry.stepName}] ${entry.message}`
+  ).join("\n")}\n`;
+};
+
+const filenamePart = (value: string) =>
+  value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "logs";
 
 const getStageReport = (stage: PipelineStage) => {
   const failedStep = stage.steps.find((step) => step.status === "failed");
@@ -258,10 +440,41 @@ const getStageReport = (stage: PipelineStage) => {
 const PipelineRun = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("logs");
+  const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "error">("idle");
+  const [logSearch, setLogSearch] = useState("");
+  const [logLevel, setLogLevel] = useState("all");
+  const [logStep, setLogStep] = useState("all");
+  const [logFollowState, setLogFollowState] = useState({ stageId: "", following: true });
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const [reportState, setReportState] = useState<{
+    runId: string;
+    loading: boolean;
+    error: string;
+    reports: LoadedReport[];
+  }>({ runId: "", loading: false, error: "", reports: [] });
+  const [rawReportIds, setRawReportIds] = useState<Set<string>>(() => new Set());
+  const [artifactState, setArtifactState] = useState<{
+    runId: string;
+    loading: boolean;
+    error: string;
+    artifacts: RunArtifact[];
+  }>({ runId: "", loading: false, error: "", artifacts: [] });
   const [resolvedDefinition, setResolvedDefinition] = useState<ResolvedDefinition | null>(null);
-  const { run, runError, isLoadingRun, runActionError } = useOutletContext<PipelineRunOutletContext>();
-  const isCdFlowEnabled = false;
-  const stages = useMemo(() => run?.stages.map(mapStage) ?? [], [run]);
+  const logContainerRef = useRef<HTMLDivElement | null>(null);
+  const logFollowingRef = useRef(true);
+  const previousLogStageId = useRef<string | null>(null);
+  const reportRequestRunId = useRef<string | null>(null);
+  const { run, runError, isLoadingRun, runActionError, refreshRun } = useOutletContext<PipelineRunOutletContext>();
+  const runIsActive = Boolean(run && !TERMINAL_STATUSES.includes(run.status));
+  const stages = useMemo(
+    () => run?.stages.map((stage) => mapStage(stage, currentTime)) ?? [],
+    [currentTime, run],
+  );
+  useEffect(() => {
+    if (!runIsActive) return;
+    const interval = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [runIsActive]);
   useEffect(() => {
     if (!run) return;
     void api.getResolvedDefinition(run.config_version_id)
@@ -286,42 +499,229 @@ const PipelineRun = () => {
       }))
       .filter((group) => group.stages.length > 0);
   }, [resolvedDefinition, stages]);
-  const allStages = [...stages, ...cdStages];
+  const allStages = stages;
 
+  const selectedGroupId = searchParams.get("group");
+  const selectedGroup = selectedGroupId
+    ? stageGroups.find((group) => group.id === selectedGroupId)
+    : undefined;
   const selectedStageId = searchParams.get("stage");
-  const selectedStage = allStages.find(
-    (stage) =>
-      (isCdFlowEnabled || stages.includes(stage)) &&
-      getStageId(stage) === selectedStageId,
+  const selectedStageFromUrl = (selectedGroup?.stages ?? allStages).find(
+    (stage) => getStageId(stage) === selectedStageId,
   );
+  const selectedStage = selectedStageFromUrl ?? selectedGroup?.stages[0];
+  const selectedStageKey = selectedStage ? getStageId(selectedStage) : null;
+  const selectedStageLogVersion = selectedStage?.steps.map((step) =>
+    `${step.logEntries?.length ?? 0}:${step.stdout?.length ?? 0}:${step.stderr?.length ?? 0}`
+  ).join("|") ?? "";
+  const isFollowingSelectedStage = logFollowState.stageId !== selectedStageKey ||
+    logFollowState.following;
 
-  const selectedStageIsCd = selectedStage
-    ? cdStages.some((stage) => getStageId(stage) === getStageId(selectedStage))
-    : false;
+  const setStageSearchParams = useCallback((stage: PipelineStage, groupId?: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("stage", getStageId(stage));
+      if (groupId) next.set("group", groupId);
+      else next.delete("group");
+      return next;
+    });
+  }, [setSearchParams]);
 
-  const ciCompleted = stages.every((stage) => stage.status === "Passed");
+  const applyStageSelection = (stage: PipelineStage, groupId?: string) => {
+    setCopyStatus("idle");
+    setLogSearch("");
+    setLogLevel("all");
+    setLogStep("all");
+    setActiveTab("logs");
+    setStageSearchParams(stage, groupId);
+  };
+
+  const applyGroupSelection = (groupId: string) => {
+    setCopyStatus("idle");
+    setLogSearch("");
+    setLogLevel("all");
+    setLogStep("all");
+    setActiveTab("logs");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("group", groupId);
+      next.delete("stage");
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const stageChanged = previousLogStageId.current !== selectedStageKey;
+    if (stageChanged) {
+      previousLogStageId.current = selectedStageKey;
+      logFollowingRef.current = true;
+    }
+
+    if (activeTab !== "logs" || (!stageChanged && !logFollowingRef.current)) return;
+    const frame = window.requestAnimationFrame(() => {
+      const container = logContainerRef.current;
+      if (container) container.scrollTop = container.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeTab, selectedStageKey, selectedStageLogVersion]);
+
   if (!run) {
-    return <div className="pipeline-run-page"><p role={runError ? "alert" : undefined}>{runError || (isLoadingRun ? "Loading run..." : "Run data is unavailable.")}</p></div>;
+    return (
+      <div className="pipeline-run-page">
+        <p role={runError ? "alert" : undefined}>
+          {runError || (isLoadingRun ? "Loading run..." : "Run data is unavailable.")}
+        </p>
+        {runError && (
+          <button type="button" onClick={() => void refreshRun().catch(() => undefined)}>
+            <RefreshCw size={13} /> Retry
+          </button>
+        )}
+      </div>
+    );
   }
 
-  const runDurationSeconds = run.stages.reduce(
-    (total, stage) => total + stage.steps.reduce((stepTotal, step) => stepTotal + (step.duration_seconds ?? 0), 0),
-    0,
-  );
-  const runLogEntries = stages.flatMap((stage) => stage.steps.flatMap((step) => [
-    ...(step.command?.length ? [{ kind: "command", text: step.command.join(" "), stepName: step.name }] : []),
-    ...(step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "output", text, stepName: step.name })),
-    ...(step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "error", text, stepName: step.name })),
-  ]));
+  const fallbackRunDurations = stages
+    .map((stage) => stage.elapsedSeconds)
+    .filter((duration): duration is number => duration != null);
+  const runDurationSeconds = elapsedSeconds(
+    run.started_at,
+    run.finished_at,
+    run.duration_seconds,
+    runIsActive,
+    currentTime,
+  ) ?? (fallbackRunDurations.length
+    ? fallbackRunDurations.reduce((total, duration) => total + duration, 0)
+    : null);
+  const runLogEntries = stages.flatMap((stage) => stage.steps.flatMap((step) => {
+    if (step.logEntries?.length) {
+      return step.logEntries.map((entry) => ({
+        kind: entry.stream === "stderr" || entry.level === "ERROR" ? "error" : "output",
+        text: entry.message,
+        stepName: step.name,
+        sequence: entry.run_sequence ?? entry.sequence ?? Number.MAX_SAFE_INTEGER,
+      }));
+    }
+    return [
+      ...(step.command?.length ? [{ kind: "command", text: step.command.join(" "), stepName: step.name, sequence: Number.MAX_SAFE_INTEGER }] : []),
+      ...(step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "output", text, stepName: step.name, sequence: Number.MAX_SAFE_INTEGER })),
+      ...(step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "error", text, stepName: step.name, sequence: Number.MAX_SAFE_INTEGER })),
+    ];
+  })).sort((left, right) => left.sequence - right.sequence);
 
-  const selectStage = (stage: PipelineStage) => {
-    setActiveTab("logs");
-    setSearchParams({ stage: getStageId(stage) });
+  const loadArtifacts = async () => {
+    const runId = run.id;
+    if (artifactState.runId === runId && (artifactState.loading || artifactState.artifacts.length)) return;
+    setArtifactState({ runId, loading: true, error: "", artifacts: [] });
+    try {
+      const artifacts = await api.listRunArtifacts(runId, 0, 100);
+      setArtifactState({ runId, loading: false, error: "", artifacts: artifacts.items });
+    } catch (error) {
+      setArtifactState({
+        runId,
+        loading: false,
+        error: error instanceof Error ? error.message : "Unable to load artifacts.",
+        artifacts: [],
+      });
+    }
+  };
+
+  const loadReports = async () => {
+    const runId = run.id;
+    if (reportRequestRunId.current === runId) return;
+    reportRequestRunId.current = runId;
+    setRawReportIds(new Set());
+    setReportState({ runId, loading: true, error: "", reports: [] });
+    try {
+      const artifacts = await api.listRunArtifacts(runId, 0, 100);
+      const supported = artifacts.items.filter((artifact) =>
+        REPORT_PATHS.has(artifact.relative_path.replace(/\\/g, "/")),
+      );
+      const reports = await Promise.all(supported.map(async (artifact): Promise<LoadedReport> => {
+        try {
+          const content = await api.getRunArtifactContent(runId, artifact.id);
+          return { artifact, view: buildReportView(artifact, content) };
+        } catch (error) {
+          return {
+            artifact,
+            error: error instanceof Error ? error.message : "Unable to load this report.",
+          };
+        }
+      }));
+      if (reportRequestRunId.current === runId) {
+        setReportState({ runId, loading: false, error: "", reports });
+      }
+    } catch (error) {
+      if (reportRequestRunId.current === runId) {
+        setReportState({
+          runId,
+          loading: false,
+          error: error instanceof Error ? error.message : "Unable to load reports.",
+          reports: [],
+        });
+      }
+    } finally {
+      if (reportRequestRunId.current === runId) reportRequestRunId.current = null;
+    }
+  };
+
+  const selectDetailTab = (tab: string) => {
+    setActiveTab(tab);
+    if (tab === "artifacts") void loadArtifacts();
+    if (tab === "reports") void loadReports();
+  };
+
+  const toggleRawReport = (artifactId: string) => {
+    setRawReportIds((current) => {
+      const next = new Set(current);
+      if (next.has(artifactId)) next.delete(artifactId);
+      else next.add(artifactId);
+      return next;
+    });
+  };
+
+  const downloadReport = (artifact: RunArtifact) => {
+    const link = document.createElement("a");
+    link.href = api.getRunArtifactDownloadUrl(run.id, artifact.id);
+    link.download = artifact.name;
+    link.click();
+  };
+
+  const selectStage = (stage: PipelineStage, groupId?: string) => {
+    applyStageSelection(stage, groupId);
   };
 
   const clearStageSelection = () => {
-    setSearchParams({});
+    setCopyStatus("idle");
+    setLogSearch("");
+    setLogLevel("all");
+    setLogStep("all");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("group");
+      next.delete("stage");
+      return next;
+    });
     setActiveTab("logs");
+  };
+
+  const handleLogScroll = () => {
+    const container = logContainerRef.current;
+    if (!container || !selectedStageKey) return;
+    const following = container.scrollHeight - container.scrollTop - container.clientHeight < 64;
+    logFollowingRef.current = following;
+    setLogFollowState((current) =>
+      current.stageId === selectedStageKey && current.following === following
+        ? current
+        : { stageId: selectedStageKey, following },
+    );
+  };
+
+  const jumpToLatestLog = () => {
+    const container = logContainerRef.current;
+    if (!container || !selectedStageKey) return;
+    logFollowingRef.current = true;
+    setLogFollowState({ stageId: selectedStageKey, following: true });
+    container.scrollTop = container.scrollHeight;
   };
 
   const renderStage = (
@@ -329,6 +729,7 @@ const PipelineRun = () => {
     index: number,
     stageList: PipelineStage[],
     compact = false,
+    groupId?: string,
   ) => {
     const StageIcon = stage.icon;
     const statusClass = getStageStatusClass(stage.status);
@@ -343,17 +744,17 @@ const PipelineRun = () => {
         <div
           role="button"
           tabIndex={0}
-          onClick={() => selectStage(stage)}
+          onClick={() => selectStage(stage, groupId)}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
-              selectStage(stage);
+              selectStage(stage, groupId);
             }
           }}
           className={`pipeline-stage-card pipeline-stage-${statusClass} ${
             compact ? "pipeline-stage-card-compact" : ""
           } ${
-            selectedStageId === getStageId(stage)
+            selectedStageKey === getStageId(stage)
               ? "pipeline-stage-card-selected"
               : ""
           }`}
@@ -430,8 +831,15 @@ const PipelineRun = () => {
                     </span>
                   )}
 
-                  {step.status === "pending" && (
-                    <Circle size={11} strokeWidth={1.5} />
+                  {(step.status === "pending" ||
+                    step.status === "not-present" ||
+                    step.status === "not-applicable") && (
+                    <span
+                      aria-label={step.status.replace("-", " ")}
+                      title={step.status.replace("-", " ")}
+                    >
+                      <Circle size={11} strokeWidth={1.5} />
+                    </span>
                   )}
                 </div>
 
@@ -470,7 +878,7 @@ const PipelineRun = () => {
             disabled={stage.status === "Pending"}
             onClick={(event) => {
               event.stopPropagation();
-              selectStage(stage);
+              selectStage(stage, groupId);
             }}
           >
           <Layers3 size={13} />
@@ -482,14 +890,128 @@ const PipelineRun = () => {
     );
   };
 
+  const renderGroupFlow = (groups: typeof stageGroups) => (
+    <div className="pipeline-run-groups">
+      {groups.map((group, groupIndex) => {
+        const groupStages = group.stages;
+        const groupStatus: PipelineStage["status"] = groupStages.some((stage) => stage.status === "Failed")
+          ? "Failed"
+          : groupStages.some((stage) => stage.status === "Running")
+            ? "Running"
+            : groupStages.every((stage) => stage.status === "Passed")
+              ? "Passed"
+              : "Pending";
+        const completedStages = groupStages.filter((stage) => stage.status === "Passed").length;
+        const groupDurationSeconds = getGroupDurationSeconds(groupStages, currentTime);
+        const groupDuration = groupDurationSeconds == null ? "" : formatDuration(groupDurationSeconds);
+        const GroupIcon = groupStages[0]?.icon ?? FileCode2;
+
+        return (
+          <div className="pipeline-run-group-wrapper" key={group.id}>
+            <section className={`pipeline-run-group-card pipeline-run-group-${getStageStatusClass(groupStatus)}`}>
+              <div className="pipeline-run-group-status-circle">
+                {groupStatus === "Passed" && <img src={completedStagePng} alt="" className="pipeline-run-group-status-image" />}
+                {groupStatus === "Running" && <RunningStageIcon />}
+                {groupStatus === "Failed" && <FailedStageIcon />}
+                {groupStatus === "Pending" && (
+                  <span className="pipeline-run-group-pending-icon"><Hourglass size={24} strokeWidth={1.7} /></span>
+                )}
+              </div>
+
+              <div className="pipeline-run-group-content">
+                <div className="pipeline-run-group-header">
+                  <div className="pipeline-run-group-title">
+                    <GroupIcon size={16} strokeWidth={1.8} />
+                    <strong title={group.name}>{group.name}</strong>
+                  </div>
+                  <span className="pipeline-run-group-count">{completedStages}/{groupStages.length}</span>
+                </div>
+
+                <div className="pipeline-run-group-summary">
+                  <span className={`pipeline-run-group-status ${getStageStatusClass(groupStatus)}`}>
+                    <span className="status-small-dot" />
+                    {groupStatus}
+                  </span>
+                  {groupDuration && <span className="pipeline-run-group-duration"><Clock3 size={11} />{groupDuration}</span>}
+                </div>
+
+                <div className="pipeline-run-group-stages">
+                  {groupStages.map((stage) => (
+                    <div className="pipeline-run-group-stage" key={getStageId(stage)}>
+                      <div className="pipeline-run-group-stage-indicator">
+                        {stage.status === "Passed" && <span className="group-stage-passed"><Check size={9} strokeWidth={3} /></span>}
+                        {stage.status === "Running" && <span className="group-stage-running"><RunningStageIcon /></span>}
+                        {stage.status === "Failed" && <span className="group-stage-failed"><CircleX size={11} strokeWidth={2.5} /></span>}
+                        {stage.status === "Pending" && <Circle size={10} strokeWidth={1.5} />}
+                      </div>
+                      <span
+                        className={`pipeline-run-group-stage-name ${stage.status === "Running" ? "running" : stage.status === "Failed" ? "failed" : ""}`}
+                        title={stage.name}
+                      >
+                        {stage.name}
+                      </span>
+                      {stage.duration && <span className="pipeline-run-group-stage-duration">({stage.duration})</span>}
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="pipeline-run-group-view-all"
+                  onClick={() => applyGroupSelection(group.id)}
+                >
+                  <Layers3 size={15} />
+                  View all
+                  <span className="view-all-arrow">›</span>
+                </button>
+              </div>
+            </section>
+            {groupIndex < groups.length - 1 && <div className="pipeline-group-flow-arrow" aria-hidden="true" />}
+          </div>
+        );
+      })}
+    </div>
+  );
+
 
 
   const renderStageDetails = (stage: PipelineStage) => {
     const StageIcon = stage.icon;
     const report = getStageReport(stage);
-    const artifacts: string[] = [];
-    const environment = getStageEnvironment(run);
-    const logRows = getStageLogRows(stage);
+    const artifacts = artifactState.runId === run.id
+      ? artifactState.artifacts.filter((artifact) => artifact.stage_definition_id === getStageId(stage))
+      : [];
+    const normalizedSearch = logSearch.trim().toLowerCase();
+    const logsTruncated = stage.steps.some((step) => step.logsTruncated);
+    const logRows = getStageLogRows(stage).filter((entry) => (
+      (logLevel === "all" || entry.level.toLowerCase() === logLevel)
+      && (logStep === "all" || entry.stepName === logStep)
+      && (!normalizedSearch || entry.message.toLowerCase().includes(normalizedSearch))
+    ));
+    const logText = formatStageLogs(stage);
+    const scopedReports = reportState.runId === run.id
+      ? reportState.reports.filter((item) => item.artifact.stage_definition_id === getStageId(stage))
+      : [];
+
+    const downloadLogs = () => {
+      const blob = new Blob([logText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `pipeline-${filenamePart(run.id)}-${filenamePart(stage.name)}.log`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
+    const copyLogs = async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard API is unavailable");
+        await navigator.clipboard.writeText(logText);
+        setCopyStatus("success");
+      } catch {
+        setCopyStatus("error");
+      }
+    };
 
     return (
       <section className="pipeline-stage-details">
@@ -550,8 +1072,15 @@ const PipelineRun = () => {
                     </span>
                   )}
 
-                  {step.status === "pending" && (
-                    <Circle size={11} strokeWidth={1.5} />
+                  {(step.status === "pending" ||
+                    step.status === "not-present" ||
+                    step.status === "not-applicable") && (
+                    <span
+                      aria-label={step.status.replace("-", " ")}
+                      title={step.status.replace("-", " ")}
+                    >
+                      <Circle size={11} strokeWidth={1.5} />
+                    </span>
                   )}
                 </div>
 
@@ -578,12 +1107,12 @@ const PipelineRun = () => {
         <div className="pipeline-stage-details-content">
           <div className="stage-details-tabs-row">
             <div className="stage-details-tabs">
-              {["logs", "artifacts", "report", "environment"].map((tab) => (
+              {["logs", "artifacts", "report", "reports"].map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   className={activeTab === tab ? "active" : ""}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => selectDetailTab(tab)}
                 >
                   {tab === "logs"
                     ? "Logs"
@@ -591,39 +1120,50 @@ const PipelineRun = () => {
                       ? "Artifacts"
                       : tab === "report"
                         ? "Stage Report"
-                        : "Environment"}
+                        : "Reports"}
                 </button>
               ))}
             </div>
 
             <div className="stage-details-actions">
+              {activeTab === "logs" &&
+                stage.status === "Running" &&
+                !isFollowingSelectedStage && (
+                  <button type="button" onClick={jumpToLatestLog}>
+                    Jump to latest
+                  </button>
+                )}
               <button type="button">
                 <RefreshCw size={13} />
                 Retry stage
               </button>
-              <button type="button">
+              <button type="button" onClick={downloadLogs}>
                 <Download size={13} />
                 Download logs
               </button>
-              <button type="button">
+              <button type="button" onClick={() => void copyLogs()}>
                 <Copy size={13} />
-                Copy logs
+                {copyStatus === "success" ? "Copied" : copyStatus === "error" ? "Copy failed" : "Copy logs"}
               </button>
             </div>
           </div>
 
-          <div className="stage-details-filter-row">
+          {activeTab === "logs" && <div className="stage-details-filter-row">
             <label className="stage-details-search">
               <Search size={14} />
-              <input placeholder={`Search ${stage.name.toLowerCase()} logs...`} />
+              <input
+                placeholder={`Search ${stage.name.toLowerCase()} logs...`}
+                value={logSearch}
+                onChange={(event) => setLogSearch(event.target.value)}
+              />
             </label>
-            <select defaultValue="all">
+            <select value={logLevel} onChange={(event) => setLogLevel(event.target.value)}>
               <option value="all">All levels</option>
               <option value="info">Info</option>
               <option value="warning">Warning</option>
               <option value="error">Error</option>
             </select>
-            <select defaultValue="all">
+            <select value={logStep} onChange={(event) => setLogStep(event.target.value)}>
               <option value="all">All steps</option>
               {stage.steps.map((step) => (
                 <option key={step.name} value={step.name}>
@@ -631,10 +1171,20 @@ const PipelineRun = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </div>}
 
           {activeTab === "logs" && (
-            <div className="stage-details-log-table">
+            <>
+              {logsTruncated && (
+                <p role="status" className="pipeline-api-error">
+                  Older log entries are not shown in this bounded live view. Use the paginated log API to retrieve the complete retained log.
+                </p>
+              )}
+              <div
+                className="stage-details-log-table"
+                ref={logContainerRef}
+                onScroll={handleLogScroll}
+              >
               <div className="stage-log-table-head">
                 <span>#</span>
                 <span>Time</span>
@@ -656,16 +1206,25 @@ const PipelineRun = () => {
                   <span>{entry.message}</span>
                 </div>
               ))}
-            </div>
+              </div>
+            </>
           )}
 
           {activeTab === "artifacts" && (
             <div className="stage-details-resource-panel">
               <h3>Artifacts</h3>
               <div className="stage-resource-list">
-                {artifacts.length ? artifacts.map((artifact) => (
-                  <div className="stage-resource-item" key={artifact}><Package size={15} /><span>{artifact}</span><button type="button"><Download size={13} /></button></div>
-                )) : <p>No artifacts are available for this run.</p>}
+                {artifactState.runId === run.id && artifactState.loading ? <p>Loading artifacts...</p>
+                  : artifactState.runId === run.id && artifactState.error ? <p role="alert">{artifactState.error}</p>
+                    : artifacts.length ? artifacts.map((artifact) => (
+                      <div className="stage-resource-item" key={artifact.id}>
+                        <Package size={15} />
+                        <span>{artifact.name}</span>
+                        <button type="button" aria-label={`Download ${artifact.name}`} onClick={() => downloadReport(artifact)}>
+                          <Download size={13} />
+                        </button>
+                      </div>
+                    )) : <p>No artifacts are available for this stage.</p>}
               </div>
             </div>
           )}
@@ -691,17 +1250,71 @@ const PipelineRun = () => {
             </div>
           )}
 
-          {activeTab === "environment" && (
-            <div className="stage-details-resource-panel">
-              <h3>Environment</h3>
-              <div className="stage-environment-grid">
-                {environment.map(([label, value]) => (
-                  <div key={label}>
-                    <span>{label}</span>
-                    <strong>{value}</strong>
-                  </div>
-                ))}
-              </div>
+          {activeTab === "reports" && (
+            <div className="stage-details-resource-panel stage-reports-panel">
+              <h3>{stage.name} Reports</h3>
+              {reportState.runId === run.id && reportState.loading ? (
+                <p>Loading generated reports...</p>
+              ) : reportState.runId === run.id && reportState.error ? (
+                <p role="alert" className="stage-report-error">{reportState.error}</p>
+              ) : scopedReports.length === 0 ? (
+                <p>No generated report is available for this stage.</p>
+              ) : (
+                <div className="stage-generated-report-groups">
+                  <section className="stage-generated-report-group">
+                    <h4>{stage.name}</h4>
+                    {scopedReports.map(({ artifact, view, error }) => (
+                      <article className="stage-generated-report" key={artifact.id}>
+                            <div className="stage-generated-report-header">
+                              <div>
+                                <strong>{artifact.name}</strong>
+                                <span>{view?.headline ?? artifact.relative_path}</span>
+                              </div>
+                              <div className="stage-generated-report-actions">
+                                {view && (
+                                  <button type="button" onClick={() => toggleRawReport(artifact.id)}>
+                                    {rawReportIds.has(artifact.id) ? "Hide Raw" : "View Raw"}
+                                  </button>
+                                )}
+                                <button type="button" onClick={() => downloadReport(artifact)}>
+                                  <Download size={12} />
+                                  Download report
+                                </button>
+                              </div>
+                            </div>
+                            {error ? (
+                              <p role="alert" className="stage-report-error">{error}</p>
+                            ) : view ? (
+                              <>
+                                {view.findings.length === 0 ? (
+                                  <p>No findings were reported.</p>
+                                ) : (
+                                  <div className="stage-generated-findings">
+                                    {view.findings.slice(0, 100).map((finding, findingIndex) => (
+                                      <div className="stage-generated-finding" key={findingIndex}>
+                                        {finding.fields.map((field) => (
+                                          <div key={`${field.label}-${field.value}`}>
+                                            <span>{field.label}</span>
+                                            <strong>{field.value}</strong>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ))}
+                                    {view.findings.length > 100 && (
+                                      <p>Showing the first 100 of {view.findings.length} findings. View Raw for the complete report.</p>
+                                    )}
+                                  </div>
+                                )}
+                                {rawReportIds.has(artifact.id) && (
+                                  <pre className="stage-generated-report-raw">{view.raw}</pre>
+                                )}
+                              </>
+                            ) : null}
+                      </article>
+                    ))}
+                  </section>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -719,7 +1332,7 @@ const PipelineRun = () => {
           <span className="pipeline-run-separator">•</span>
           <span>{run.source_branch || "—"}</span>
           <span className="pipeline-run-separator">•</span>
-          <span>{runDurationSeconds ? formatDuration(runDurationSeconds) : "—"}</span>
+          <span>{runDurationSeconds == null ? "—" : formatDuration(runDurationSeconds)}</span>
         </div>
         <div className="pipeline-run-title-row">
           <h1>Pipeline run</h1>
@@ -741,251 +1354,9 @@ const PipelineRun = () => {
       {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
 
       {!selectedStage && (
-  <>
-    <div className="pipeline-run-pipeline-heading">
-      <h2>Pipeline</h2>
-    </div>
-
-    <div className="pipeline-run-groups">
-      {stageGroups.map((group, groupIndex) => {
-        const groupStages = group.stages;
-
-        const groupStatus = groupStages.some(
-          (stage) => stage.status === "Failed"
-        )
-          ? "Failed"
-          : groupStages.some(
-              (stage) => stage.status === "Running"
-            )
-            ? "Running"
-            : groupStages.every(
-                (stage) => stage.status === "Passed"
-              )
-              ? "Passed"
-              : "Pending";
-
-        const completedStages = groupStages.filter(
-          (stage) => stage.status === "Passed"
-        ).length;
-
-        const groupDurationSeconds = groupStages.reduce(
-          (total, stage) => {
-            const match = stage.duration.match(
-              /(\d+)m\s+(\d+)s/
-            );
-
-            if (!match) return total;
-
-            return (
-              total +
-              Number(match[1]) * 60 +
-              Number(match[2])
-            );
-          },
-          0
-        );
-
-        const groupDuration =
-          groupDurationSeconds > 0
-            ? formatDuration(groupDurationSeconds)
-            : "";
-
-        const GroupIcon =
-          groupStages[0]?.icon ?? FileCode2;
-
-        return (
-          <div
-            className="pipeline-run-group-wrapper"
-            key={group.id}
-          >
-            <section
-              className={`pipeline-run-group-card pipeline-run-group-${getStageStatusClass(
-                groupStatus
-              )}`}
-            >
-              {/* Group status icon */}
-              <div className="pipeline-run-group-status-circle">
-                {groupStatus === "Passed" && (
-                  <img
-                    src={completedStagePng}
-                    alt=""
-                    className="pipeline-run-group-status-image"
-                  />
-                )}
-
-                {groupStatus === "Running" && (
-                  <RunningStageIcon />
-                )}
-
-                {groupStatus === "Failed" && (
-                  <FailedStageIcon />
-                )}
-
-                {groupStatus === "Pending" && (
-                  <span className="pipeline-run-group-pending-icon">
-                    <Hourglass
-                      size={24}
-                      strokeWidth={1.7}
-                    />
-                  </span>
-                )}
-              </div>
-
-              <div className="pipeline-run-group-content">
-
-                {/* Group header */}
-                <div className="pipeline-run-group-header">
-                  <div className="pipeline-run-group-title">
-                    <GroupIcon
-                      size={27}
-                      strokeWidth={1.8}
-                    />
-
-                    <strong>{group.name}</strong>
-                  </div>
-
-                  <span className="pipeline-run-group-count">
-                    {completedStages}/{groupStages.length}
-                  </span>
-                </div>
-
-                {/* Group status + duration */}
-                <div className="pipeline-run-group-summary">
-                  <span
-                    className={`pipeline-run-group-status ${getStageStatusClass(
-                      groupStatus
-                    )}`}
-                  >
-                    <span className="status-small-dot" />
-                    {groupStatus}
-                  </span>
-
-                  {groupDuration && (
-                    <span className="pipeline-run-group-duration">
-                      <Clock3 size={13} />
-                      {groupDuration}
-                    </span>
-                  )}
-                </div>
-
-                {/* Sub stages */}
-                <div className="pipeline-run-group-stages">
-                  {groupStages.map((stage) => (
-                    <div
-                      className="pipeline-run-group-stage"
-                      key={getStageId(stage)}
-                    >
-                      <div className="pipeline-run-group-stage-indicator">
-
-                        {stage.status === "Passed" && (
-                          <span className="group-stage-passed">
-                            <Check
-                              size={10}
-                              strokeWidth={3}
-                            />
-                          </span>
-                        )}
-
-                        {stage.status === "Running" && (
-                          <span className="group-stage-running">
-                            <RunningStageIcon />
-                          </span>
-                        )}
-
-                        {stage.status === "Failed" && (
-                          <span className="group-stage-failed">
-                            <CircleX
-                              size={12}
-                              strokeWidth={2.5}
-                            />
-                          </span>
-                        )}
-
-                        {stage.status === "Pending" && (
-                          <Circle
-                            size={11}
-                            strokeWidth={1.5}
-                          />
-                        )}
-
-                      </div>
-
-                      <span
-                        className={`pipeline-run-group-stage-name ${
-                          stage.status === "Running"
-                            ? "running"
-                            : stage.status === "Failed"
-                              ? "failed"
-                              : ""
-                        }`}
-                        title={stage.name}
-                      >
-                        {stage.name}
-                      </span>
-
-                      {stage.duration && (
-                        <span className="pipeline-run-group-stage-duration">
-                          ({stage.duration})
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                {/* View all */}
-                <button
-                  type="button"
-                  className={`pipeline-run-group-view-all ${
-                    groupStatus === "Pending"
-                      ? "disabled"
-                      : ""
-                  }`}
-                  disabled={groupStatus === "Pending"}
-                  onClick={() => {
-                    const firstStage = groupStages[0];
-
-                    if (!firstStage) return;
-
-                    selectStage(firstStage);
-                  }}
-                >
-                  <Layers3 size={15} />
-                  View all
-                  <span className="view-all-arrow">
-                    ›
-                  </span>
-                </button>
-
-              </div>
-            </section>
-
-            {/* Arrow between groups */}
-            {groupIndex < stageGroups.length - 1 && (
-              <div
-                className="pipeline-group-flow-arrow"
-                aria-hidden="true"
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
-
-          {isCdFlowEnabled && ciCompleted && (
-            <section className="pipeline-run-cd-section">
-              <div className="pipeline-run-pipeline-heading pipeline-run-cd-heading">
-                <h2>Continuous delivery/deployment (CD)</h2>
-              </div>
-
-              <div className="pipeline-run-stages-scroll">
-                <div className="pipeline-run-stages">
-                  {cdStages.map((stage, index) =>
-                    renderStage(stage, index, cdStages),
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
+        <>
+          <div className="pipeline-run-pipeline-heading"><h2>Pipeline</h2></div>
+          {renderGroupFlow(stageGroups)}
 
           <div className="pipeline-run-logs-section">
             <div className="pipeline-run-logs-heading">
@@ -996,7 +1367,7 @@ const PipelineRun = () => {
               </div>
               <div className="pipeline-run-logs-status">
                 <span className={`pipeline-run-status-badge ${run.status.toLowerCase()}`}><span className="pipeline-run-status-dot" />{run.status}</span>
-                <strong>{runDurationSeconds ? formatDuration(runDurationSeconds) : "—"}</strong>
+                <strong>{runDurationSeconds == null ? "—" : formatDuration(runDurationSeconds)}</strong>
               </div>
             </div>
             <div className="pipeline-run-terminal">
@@ -1006,7 +1377,8 @@ const PipelineRun = () => {
                 </div>
               ))}
             </div>
-          </div>        </>
+          </div>
+        </>
       )}
 
       {selectedStage && (
@@ -1020,16 +1392,14 @@ const PipelineRun = () => {
 
           <div className="pipeline-run-pipeline-heading">
             <h2>
-              {selectedStageIsCd
-                ? "Continuous delivery/deployment (CD)"
-                : "Continuous Integration (CI)"}
+              {selectedGroup ? selectedGroup.name : "Pipeline"}
             </h2>
           </div>
 
           <div className="pipeline-run-stages-scroll pipeline-run-stages-scroll-compact">
             <div className="pipeline-run-stages">
-              {(selectedStageIsCd ? cdStages : stages).map((stage, index, stageList) =>
-                renderStage(stage, index, stageList, true),
+              {(selectedGroup?.stages ?? stages).map((stage, index, stageList) =>
+                renderStage(stage, index, stageList, true, selectedGroup?.id),
               )}
             </div>
           </div>

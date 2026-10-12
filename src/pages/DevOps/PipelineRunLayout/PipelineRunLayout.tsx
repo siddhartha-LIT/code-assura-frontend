@@ -30,7 +30,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { PipelineSummary, Run } from "../../../api/types";
+import type { PipelineSummary, Run, RunLogRecord } from "../../../api/types";
 
 import nexaLogo from "../../../assets/logo/nexalogo.svg";
 import userIcon from "../../../assets/logo/1.png";
@@ -44,6 +44,33 @@ type PipelineOption = PipelineSummary & {
   defaultBranch?: string;
   configuredBranch?: string;
   repositoryId?: string;
+};
+
+const MAX_LIVE_LOG_RECORDS = 10_000;
+
+const mergeIncrementalLogs = (snapshot: Run, records: RunLogRecord[]): Run => {
+  if (!records.length) return snapshot;
+  const byStep = new Map<string, RunLogRecord[]>();
+  records.forEach((record) => {
+    const entries = byStep.get(record.step_run_id) ?? [];
+    entries.push(record);
+    byStep.set(record.step_run_id, entries);
+  });
+  return {
+    ...snapshot,
+    stages: snapshot.stages.map((stage) => ({
+      ...stage,
+      steps: stage.steps.map((step) => {
+        const entries = byStep.get(step.id);
+        if (!entries) return step;
+        return {
+          ...step,
+          log_entries: entries,
+          logs_truncated: step.logs_truncated || records.length >= MAX_LIVE_LOG_RECORDS,
+        };
+      }),
+    })),
+  };
 };
 
 export interface PipelineRunOutletContext {
@@ -74,24 +101,55 @@ const PipelineRunLayout = () => {
   const [runActionError, setRunActionError] = useState("");
   const [isStartingRun, setIsStartingRun] = useState(false);
   const autoExecutionStarted = useRef(false);
+  const logCursor = useRef(0);
+  const logsHaveMore = useRef(true);
+  const liveLogRecords = useRef<Map<string, RunLogRecord>>(new Map());
+  const pollInProgress = useRef(false);
+
+  const fetchRunSnapshot = async (id: string) => {
+    const snapshotPromise = api.getRun(id);
+    let hasMore = false;
+    for (let pageNumber = 0; pageNumber < 4; pageNumber += 1) {
+      const page = await api.getRunLogs(id, logCursor.current, 1_000);
+      page.entries.forEach((entry) => liveLogRecords.current.set(entry.id, entry));
+      logCursor.current = page.next_sequence;
+      hasMore = page.has_more;
+      while (liveLogRecords.current.size > MAX_LIVE_LOG_RECORDS) {
+        const oldestId = liveLogRecords.current.keys().next().value;
+        if (!oldestId) break;
+        liveLogRecords.current.delete(oldestId);
+      }
+      if (!page.has_more) break;
+    }
+    logsHaveMore.current = hasMore;
+    const snapshot = await snapshotPromise;
+    const records = [...liveLogRecords.current.values()].sort(
+      (left, right) => left.run_sequence - right.run_sequence,
+    );
+    return mergeIncrementalLogs(snapshot, records);
+  };
 
   const refreshRun = async () => {
     if (!runId) return;
-    const latestRun = await api.getRun(runId);
+    const latestRun = await fetchRunSnapshot(runId);
     setRun(latestRun);
+    setRunError("");
   };
 
   useEffect(() => {
     if (!runId || !projectId) return;
     let active = true;
     autoExecutionStarted.current = false;
+    logCursor.current = 0;
+    logsHaveMore.current = true;
+    liveLogRecords.current.clear();
     // Reset the loading state for a newly selected run.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoadingRun(true);
     setRunError("");
 
     const loadRunContext = async () => {
-      const currentRun = await api.getRun(runId);
+      const currentRun = await fetchRunSnapshot(runId);
       const [pipeline, project, projectPipelines] = await Promise.all([
         api.getPipeline(currentRun.pipeline_id),
         api.getProject(projectId),
@@ -131,15 +189,31 @@ const PipelineRunLayout = () => {
     return () => { active = false; };
   }, [projectId, runId]);
 
+  const activeRunId = run?.id;
+  const activeRunStatus = run?.status;
   useEffect(() => {
-    if (!run || TERMINAL_STATUSES.includes(run.status)) return;
+    if (
+      !activeRunId ||
+      !activeRunStatus ||
+      (TERMINAL_STATUSES.includes(activeRunStatus) && !logsHaveMore.current)
+    ) return;
     const interval = window.setInterval(() => {
-      void api.getRun(run.id).then(setRun).catch(() => {
-        // Ignore transient polling failures; the next poll can recover.
-      });
+      if (pollInProgress.current) return;
+      pollInProgress.current = true;
+      void fetchRunSnapshot(activeRunId)
+        .then((latestRun) => {
+          setRun(latestRun);
+          if (TERMINAL_STATUSES.includes(latestRun.status) && !logsHaveMore.current) {
+            window.clearInterval(interval);
+          }
+        })
+        .catch(() => {
+          // Ignore transient polling failures; the next poll can recover.
+        })
+        .finally(() => { pollInProgress.current = false; });
     }, 1500);
     return () => window.clearInterval(interval);
-  }, [run?.id, run?.status]);
+  }, [activeRunId, activeRunStatus]);
 
   useEffect(() => {
     const shouldAutoExecute = (location.state as { autoExecute?: boolean } | null)?.autoExecute;
