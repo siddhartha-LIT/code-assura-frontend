@@ -76,6 +76,7 @@
   color: #ef3f3f;
   border-color: #ef3f3f;
   background: rgba(239, 63, 63, 0.1);
+  animation: none;
 }
 
 .pipeline-run-status-row .pipeline-run-status-badge.failed .pipeline-run-status-dot,
@@ -88,6 +89,7 @@
   color: #0a9c4e;
   border-color: #12ad5c;
   background: rgba(18, 173, 92, 0.1);
+  animation: none;
 }
 
 .pipeline-run-status-row .pipeline-run-status-badge.passed .pipeline-run-status-dot,
@@ -107,6 +109,30 @@
   background: #2879ff;
 }
 
+.pipeline-run-status-badge.pending,
+.pipeline-run-status-badge.skipped {
+  border-color: #d4dae2;
+  background: #f5f7fa;
+  color: #596779;
+  animation: none;
+}
+
+.pipeline-run-status-badge.pending .pipeline-run-status-dot,
+.pipeline-run-status-badge.skipped .pipeline-run-status-dot {
+  background: #8793a2;
+}
+
+.pipeline-run-status-badge.cancelled {
+  border-color: #f0cf9a;
+  background: #fff8e8;
+  color: #9a5b00;
+  animation: none;
+}
+
+.pipeline-run-status-badge.cancelled .pipeline-run-status-dot {
+  background: #d17a00;
+}
+
 @keyframes pipeline-running-blink {
   0% {
     opacity: 1;
@@ -123,6 +149,34 @@
 
 .pipeline-run-separator {
   color: #a5afbd;
+}
+
+.pipeline-log-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 9px 12px;
+  border: 1px solid #d5deea;
+  border-radius: 6px;
+  background: #f6f8fb;
+  color: #4c5b6e;
+  font-size: 12px;
+}
+
+.pipeline-log-info button {
+  border: 1px solid #b8c5d6;
+  border-radius: 5px;
+  background: #fff;
+  color: #2f5f91;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.pipeline-log-info button:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .pipeline-run-title-row {

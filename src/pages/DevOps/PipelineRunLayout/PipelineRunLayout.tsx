@@ -36,10 +36,10 @@ type PipelineOption = PipelineSummary & {
   repositoryId?: string;
 };
 
-const MAX_LIVE_LOG_RECORDS = 10_000;
-
-const mergeIncrementalLogs = (snapshot: Run, records: RunLogRecord[]): Run => {
-  if (!records.length) return snapshot;
+const mergeIncrementalLogs = (
+  snapshot: Run,
+  records: RunLogRecord[],
+): Run => {
   const byStep = new Map<string, RunLogRecord[]>();
   records.forEach((record) => {
     const entries = byStep.get(record.step_run_id) ?? [];
@@ -51,12 +51,14 @@ const mergeIncrementalLogs = (snapshot: Run, records: RunLogRecord[]): Run => {
     stages: snapshot.stages.map((stage) => ({
       ...stage,
       steps: stage.steps.map((step) => {
-        const entries = byStep.get(step.id);
-        if (!entries) return step;
+        const entries = byStep.get(step.id) ?? [];
         return {
           ...step,
-          log_entries: entries,
-          logs_truncated: step.logs_truncated || records.length >= MAX_LIVE_LOG_RECORDS,
+          log_entries: entries.sort(
+            (left, right) =>
+              (left.run_sequence ?? 0) - (right.run_sequence ?? 0),
+          ),
+          logs_truncated: false,
         };
       }),
     })),
@@ -69,12 +71,16 @@ export interface PipelineRunOutletContext {
   runError: string;
   runActionError: string;
   refreshRun: () => Promise<void>;
+  runLogRecords: RunLogRecord[];
+  selectLogScope: (stageRunId?: string, stepRunId?: string) => void;
+  loadCompleteLogs: (stageRunId?: string, stepRunId?: string) => Promise<RunLogRecord[]>;
 }
 
 const PipelineRunLayout = () => {
   const { projectId, runId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+
   const [isPipelineDropdownOpen, setIsPipelineDropdownOpen] =
     useState(false);
 
@@ -89,32 +95,73 @@ const PipelineRunLayout = () => {
   const [runActionError, setRunActionError] = useState("");
   const [isStartingRun, setIsStartingRun] = useState(false);
   const autoExecutionStarted = useRef(false);
-  const logCursor = useRef(0);
-  const logsHaveMore = useRef(true);
-  const liveLogRecords = useRef<Map<string, RunLogRecord>>(new Map());
+  const [runLogRecords, setRunLogRecords] = useState<RunLogRecord[]>([]);
+  const scopeCursors = useRef<Map<string, number>>(new Map());
+  const scopeLogRecords = useRef<Map<string, Map<string, RunLogRecord>>>(new Map());
+  const activeLogScope = useRef<{ stageRunId?: string; stepRunId?: string }>({});
   const pollInProgress = useRef(false);
 
-  const fetchRunSnapshot = async (id: string) => {
-    const snapshotPromise = api.getRun(id);
-    let hasMore = false;
-    for (let pageNumber = 0; pageNumber < 4; pageNumber += 1) {
-      const page = await api.getRunLogs(id, logCursor.current, 1_000);
-      page.entries.forEach((entry) => liveLogRecords.current.set(entry.id, entry));
-      logCursor.current = page.next_sequence;
+  const scopeKey = (stageRunId?: string, stepRunId?: string) =>
+    stepRunId ? `step:${stepRunId}` : stageRunId ? `stage:${stageRunId}` : "run";
+
+  const recordsForScope = (stageRunId?: string, stepRunId?: string) =>
+    [...(scopeLogRecords.current.get(scopeKey(stageRunId, stepRunId))?.values() ?? [])]
+      .sort((left, right) => left.run_sequence - right.run_sequence);
+
+  const fetchLogScope = async (
+    id: string,
+    stageRunId?: string,
+    stepRunId?: string,
+  ) => {
+    const key = scopeKey(stageRunId, stepRunId);
+    const records = scopeLogRecords.current.get(key) ?? new Map<string, RunLogRecord>();
+    let hasMore: boolean;
+    do {
+      const cursor = scopeCursors.current.get(key) ?? 0;
+      const page = await api.getRunLogs(id, cursor, 1_000, stepRunId, stageRunId);
+      page.entries.forEach((entry) => records.set(entry.id, entry));
+      scopeCursors.current.set(key, page.next_sequence);
       hasMore = page.has_more;
-      while (liveLogRecords.current.size > MAX_LIVE_LOG_RECORDS) {
-        const oldestId = liveLogRecords.current.keys().next().value;
-        if (!oldestId) break;
-        liveLogRecords.current.delete(oldestId);
-      }
-      if (!page.has_more) break;
-    }
-    logsHaveMore.current = hasMore;
-    const snapshot = await snapshotPromise;
-    const records = [...liveLogRecords.current.values()].sort(
+    } while (hasMore);
+    scopeLogRecords.current.set(key, records);
+    if (key === "run") setRunLogRecords(recordsForScope());
+    return [...records.values()].sort(
       (left, right) => left.run_sequence - right.run_sequence,
     );
-    return mergeIncrementalLogs(snapshot, records);
+  };
+
+  const fetchRunSnapshot = async (id: string) => {
+    const snapshot = await api.getRun(id);
+    await fetchLogScope(id);
+    const selected = activeLogScope.current;
+    if (selected.stageRunId || selected.stepRunId) {
+      await fetchLogScope(id, selected.stageRunId, selected.stepRunId);
+    }
+    return mergeIncrementalLogs(snapshot, recordsForScope());
+  };
+
+  const updateRunWithLogs = async () => {
+    if (!runId) return;
+    const snapshot = await api.getRun(runId);
+    setRun(mergeIncrementalLogs(snapshot, recordsForScope()));
+  };
+
+  const selectLogScope = (stageRunId?: string, stepRunId?: string) => {
+    activeLogScope.current = { stageRunId, stepRunId };
+    if (!runId) return;
+    void fetchLogScope(runId, stageRunId, stepRunId)
+      .then(updateRunWithLogs)
+      .catch(() => undefined);
+  };
+
+  const loadCompleteLogs = async (stageRunId?: string, stepRunId?: string) => {
+    if (!runId) return [];
+    const key = scopeKey(stageRunId, stepRunId);
+    scopeCursors.current.delete(key);
+    scopeLogRecords.current.delete(key);
+    const records = await fetchLogScope(runId, stageRunId, stepRunId);
+    await updateRunWithLogs();
+    return records;
   };
 
   const refreshRun = async () => {
@@ -128,11 +175,12 @@ const PipelineRunLayout = () => {
     if (!runId || !projectId) return;
     let active = true;
     autoExecutionStarted.current = false;
-    logCursor.current = 0;
-    logsHaveMore.current = true;
-    liveLogRecords.current.clear();
-    // Reset the loading state for a newly selected run.
+    scopeCursors.current.clear();
+    scopeLogRecords.current.clear();
+    activeLogScope.current = {};
+    // Reset accumulated records when the route selects a different run.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRunLogRecords([]);
     setIsLoadingRun(true);
     setRunError("");
 
@@ -177,13 +225,22 @@ const PipelineRunLayout = () => {
     return () => { active = false; };
   }, [projectId, runId]);
 
+  useEffect(() => {
+    const shouldAutoExecute = (location.state as { autoExecute?: boolean } | null)?.autoExecute;
+    if (!shouldAutoExecute || !runId || run?.id !== runId || run.status !== "PENDING" || autoExecutionStarted.current) return;
+    autoExecutionStarted.current = true;
+    void api.executeRun(run.id).catch((error: unknown) => {
+      setRunActionError(error instanceof Error ? error.message : "Unable to execute this run.");
+    });
+  }, [location.state, run, runId]);
+
   const activeRunId = run?.id;
   const activeRunStatus = run?.status;
   useEffect(() => {
     if (
       !activeRunId ||
       !activeRunStatus ||
-      (TERMINAL_STATUSES.includes(activeRunStatus) && !logsHaveMore.current)
+      TERMINAL_STATUSES.includes(activeRunStatus)
     ) return;
     const interval = window.setInterval(() => {
       if (pollInProgress.current) return;
@@ -191,7 +248,7 @@ const PipelineRunLayout = () => {
       void fetchRunSnapshot(activeRunId)
         .then((latestRun) => {
           setRun(latestRun);
-          if (TERMINAL_STATUSES.includes(latestRun.status) && !logsHaveMore.current) {
+          if (TERMINAL_STATUSES.includes(latestRun.status)) {
             window.clearInterval(interval);
           }
         })
@@ -202,15 +259,6 @@ const PipelineRunLayout = () => {
     }, 1500);
     return () => window.clearInterval(interval);
   }, [activeRunId, activeRunStatus]);
-
-  useEffect(() => {
-    const shouldAutoExecute = (location.state as { autoExecute?: boolean } | null)?.autoExecute;
-    if (!shouldAutoExecute || !runId || run?.id !== runId || run.status !== "PENDING" || autoExecutionStarted.current) return;
-    autoExecutionStarted.current = true;
-    void api.executeRun(run.id).catch((error: unknown) => {
-      setRunActionError(error instanceof Error ? error.message : "Unable to execute this run.");
-    });
-  }, [location.state, run]);
 
   const startPipelineRun = async (pipeline: PipelineOption) => {
     if (!pipeline.repositoryId || isStartingRun) return;
@@ -532,7 +580,7 @@ const PipelineRunLayout = () => {
         {/* ================= CONTENT ================= */}
         <main className="pipeline-run-main">
           <div className="pipeline-run-content">
-            {runError ? <p role="alert">{runError}</p> : isLoadingRun ? <p>Loading run...</p> : <Outlet context={{ run, isLoadingRun, runError, runActionError, refreshRun }} />}
+            {runError ? <p role="alert">{runError}</p> : isLoadingRun ? <p>Loading run...</p> : <Outlet context={{ run, isLoadingRun, runError, runActionError, refreshRun, runLogRecords, selectLogScope, loadCompleteLogs }} />}
           </div>
         </main>
       </div>

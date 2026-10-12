@@ -291,19 +291,16 @@ const ProjectDetails = () => {
                 return (
                 <tr
                   key={pipeline.id}
-                  onClick={() => latestRun
-                    ? handlePipelineClick(latestRun.id)
-                    : isConfigured && handleRunPipeline(pipeline)}
-                  role={latestRun || isConfigured ? "button" : undefined}
-                  tabIndex={latestRun || isConfigured ? 0 : undefined}
+                  onClick={() => latestRun && handlePipelineClick(latestRun.id)}
+                  role={latestRun ? "button" : undefined}
+                  tabIndex={latestRun ? 0 : undefined}
                   onKeyDown={(event) => {
-                    if ((latestRun || isConfigured) && (
+                    if (latestRun && (
                       event.key === "Enter" ||
                       event.key === " "
                     )) {
                       event.preventDefault();
-                      if (latestRun) handlePipelineClick(latestRun.id);
-                      else void handleRunPipeline(pipeline);
+                      handlePipelineClick(latestRun.id);
                     }
                   }}
                 >
@@ -339,7 +336,7 @@ const ProjectDetails = () => {
                     <span className="pipeline-branch">
                       <GitBranch size={12} />
 
-                      {repository?.default_branch ?? "Not connected"}
+                      {data?.triggers.find((trigger) => trigger.enabled)?.branch ?? "Not configured"}
                     </span>
                   </td>
 

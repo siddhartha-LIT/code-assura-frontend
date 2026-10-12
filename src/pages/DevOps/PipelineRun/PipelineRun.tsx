@@ -26,7 +26,7 @@ import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { ExecutionStatus, ResolvedDefinition, RunArtifact, StageRun, StepRun } from "../../../api/types";
+import type { ExecutionStatus, ResolvedDefinition, RunArtifact, RunLogRecord, StageRun, StepRun } from "../../../api/types";
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepGif from "../../../assets/pipeline/running-step.gif";
@@ -40,6 +40,7 @@ import {
 import "./PipelineRun.css";
 
 interface PipelineStep {
+  id: string;
   name: string;
   status: StepVisualStatus;
   duration: string;
@@ -55,10 +56,11 @@ interface PipelineStep {
 
 interface PipelineStage {
   id?: string;
+  runId: string;
   name: string;
   completed: number;
   total: number;
-  status: "Passed" | "Running" | "Pending" | "Failed";
+  status: "Passed" | "Running" | "Pending" | "Failed" | "Skipped";
   duration: string;
   startedAt?: string | null;
   finishedAt?: string | null;
@@ -75,6 +77,8 @@ const getStageStatusClass = (status: PipelineStage["status"]) => {
       return "running";
     case "Failed":
       return "failed";
+    case "Skipped":
+      return "pending";
     default:
       return "pending";
   }
@@ -86,6 +90,7 @@ const getStageId = (stage: PipelineStage) => stage.id ?? stage.name.toLowerCase(
 const getStatus = (status: ExecutionStatus): PipelineStage["status"] => {
   if (status === "PASSED") return "Passed";
   if (status === "RUNNING") return "Running";
+  if (status === "SKIPPED") return "Skipped";
   if (status === "PENDING" || status === "QUEUED" || status === "WAITING_APPROVAL") return "Pending";
   return "Failed";
 };
@@ -149,6 +154,7 @@ const mapStep = (
     currentTime,
   );
   return {
+    id: step.id,
     name: step.name,
     status: getStepVisualStatus(
       step.status,
@@ -192,6 +198,7 @@ const mapStage = (stage: StageRun, currentTime: number): PipelineStage => {
   ) ?? (stepDurations.length ? stepDurations.reduce((total, duration) => total + duration, 0) : null);
   return {
     id: stage.stage_definition_id,
+    runId: stage.id,
     name: stage.name,
     completed: stage.counters.completed_steps,
     total: stage.counters.total_steps,
@@ -236,6 +243,8 @@ const getGroupDurationSeconds = (
 };
 
 const REPORT_PATHS = new Set([
+  ".sdlc/ruff.json",
+  ".sdlc/mypy.json",
   ".sdlc/junit.xml",
   ".sdlc/coverage.xml",
   ".sdlc/gitleaks.json",
@@ -302,7 +311,27 @@ const buildJsonReportView = (artifact: RunArtifact, parsed: unknown): ReportView
   const path = artifact.relative_path.replace(/\\/g, "/");
   let findings: ReportFinding[] = [];
 
-  if (path.endsWith("gitleaks.json")) {
+  if (path.endsWith("ruff.json")) {
+    findings = jsonArray(redacted).map((item) => {
+      const location = isRecord(item.location) ? item.location : {};
+      return { fields: reportFields([
+        ["File", item.filename],
+        ["Line", location.row],
+        ["Column", location.column],
+        ["Rule", item.code],
+        ["Message", item.message],
+        ["Fixable", item.fix ? "Yes" : "No"],
+      ]) };
+    });
+  } else if (path.endsWith("mypy.json")) {
+    findings = jsonArray(redacted).map((item) => ({ fields: reportFields([
+      ["File", item.file],
+      ["Line", item.line],
+      ["Column", item.column],
+      ["Code", item.code],
+      ["Message", item.message],
+    ]) }));
+  } else if (path.endsWith("gitleaks.json")) {
     const entries = jsonArray(redacted).length ? jsonArray(redacted) : jsonArray(root.findings);
     findings = entries.map((item) => ({ fields: reportFields([
       ["Rule", item.RuleID ?? item.Rule ?? item.rule_id],
@@ -333,15 +362,22 @@ const buildJsonReportView = (artifact: RunArtifact, parsed: unknown): ReportView
     ]) }));
   } else if (path.endsWith("pip-audit.json")) {
     const dependencies = jsonArray(redacted).length ? jsonArray(redacted) : jsonArray(root.dependencies);
+    const seen = new Set<string>();
     findings = dependencies.flatMap((dependency) =>
-      jsonArray(dependency.vulns ?? dependency.vulnerabilities).map((vulnerability) => ({
-        fields: reportFields([
+      jsonArray(dependency.vulns ?? dependency.vulnerabilities).flatMap((vulnerability) => {
+        const vulnerabilityId = vulnerability.id ?? vulnerability.vulnerability_id;
+        const key = `${displayValue(dependency.name)}\u0000${displayValue(dependency.version)}\u0000${displayValue(vulnerabilityId)}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ fields: reportFields([
           ["Dependency", dependency.name],
           ["Installed version", dependency.version],
-          ["Vulnerability", vulnerability.id ?? vulnerability.vulnerability_id],
+          ["Vulnerability", vulnerabilityId],
           ["Fixed versions", vulnerability.fix_versions ?? vulnerability.fixed_versions],
-        ]),
-      })),
+          ["Severity", "Unavailable"],
+          ["Gate", "Report only"],
+        ]) }];
+      }),
     );
   } else if (path.includes("trivy-")) {
     findings = jsonArray(root.Results ?? root.results).flatMap((result) =>
@@ -410,8 +446,13 @@ const getStageLogRows = (stage: PipelineStage) => stage.steps.flatMap((step) => 
   }));
 });
 
-const formatStageLogs = (stage: PipelineStage) => {
-  const rows = getStageLogRows(stage);
+const formatStageLogs = (stage: PipelineStage, stepRunId?: string) => {
+  const stepName = stepRunId
+    ? stage.steps.find((step) => step.id === stepRunId)?.name
+    : undefined;
+  const rows = getStageLogRows(stage).filter(
+    (entry) => !stepName || entry.stepName === stepName,
+  );
   if (!rows.length) return "No output has been recorded.\n";
   return `${rows.map((entry) =>
     `${entry.timestamp} [${entry.level}] [${stage.name}] [${entry.stepName}] ${entry.message}`
@@ -466,7 +507,16 @@ const PipelineRun = () => {
   const logFollowingRef = useRef(true);
   const previousLogStageId = useRef<string | null>(null);
   const reportRequestRunId = useRef<string | null>(null);
-  const { run, runError, isLoadingRun, runActionError, refreshRun } = useOutletContext<PipelineRunOutletContext>();
+  const {
+    run,
+    runError,
+    isLoadingRun,
+    runActionError,
+    refreshRun,
+    runLogRecords,
+    selectLogScope,
+    loadCompleteLogs,
+  } = useOutletContext<PipelineRunOutletContext>();
   const runIsActive = Boolean(run && !TERMINAL_STATUSES.includes(run.status));
   const stages = useMemo(
     () => run?.stages.map((stage) => mapStage(stage, currentTime)) ?? [],
@@ -513,11 +563,18 @@ const PipelineRun = () => {
   );
   const selectedStage = selectedStageFromUrl ?? selectedGroup?.stages[0];
   const selectedStageKey = selectedStage ? getStageId(selectedStage) : null;
+  const selectedStepRunId = logStep === "all"
+    ? undefined
+    : selectedStage?.steps.find((step) => step.name === logStep)?.id;
   const selectedStageLogVersion = selectedStage?.steps.map((step) =>
     `${step.logEntries?.length ?? 0}:${step.stdout?.length ?? 0}:${step.stderr?.length ?? 0}`
   ).join("|") ?? "";
   const isFollowingSelectedStage = logFollowState.stageId !== selectedStageKey ||
     logFollowState.following;
+
+  useEffect(() => {
+    selectLogScope(selectedStage?.runId, selectedStepRunId);
+  }, [selectedStage?.runId, selectedStepRunId]);
 
   const setStageSearchParams = useCallback((stage: PipelineStage, groupId?: string) => {
     setSearchParams((current) => {
@@ -594,21 +651,39 @@ const PipelineRun = () => {
   ) ?? (fallbackRunDurations.length
     ? fallbackRunDurations.reduce((total, duration) => total + duration, 0)
     : null);
-  const runLogEntries = stages.flatMap((stage) => stage.steps.flatMap((step) => {
-    if (step.logEntries?.length) {
-      return step.logEntries.map((entry) => ({
-        kind: entry.stream === "stderr" || entry.level === "ERROR" ? "error" : "output",
-        text: entry.message,
-        stepName: step.name,
-        sequence: entry.run_sequence ?? entry.sequence ?? Number.MAX_SAFE_INTEGER,
-      }));
+  const stepNames = new Map(
+    stages.flatMap((stage) => stage.steps.map((step) => [step.id, step.name] as const)),
+  );
+  const formatRunRecords = (records: RunLogRecord[]) => `${records.map((entry) =>
+    `${entry.created_at ? new Date(entry.created_at).toLocaleTimeString() : "—"} [${entry.level}] [${stepNames.get(entry.step_run_id) ?? entry.step_run_id}] ${entry.message}`
+  ).join("\n")}\n`;
+  const runLogEntries = runLogRecords.map((entry) => ({
+    kind: entry.stream === "stderr" || entry.level === "ERROR" ? "error" : "output",
+    text: entry.message,
+    stepName: stepNames.get(entry.step_run_id) ?? entry.step_run_id,
+    sequence: entry.run_sequence,
+  }));
+
+  const downloadPipelineLogs = async () => {
+    const records = await loadCompleteLogs();
+    const blob = new Blob([formatRunRecords(records)], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `pipeline-${filenamePart(run.id)}.log`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyPipelineLogs = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API is unavailable");
+      await navigator.clipboard.writeText(formatRunRecords(runLogRecords));
+      setCopyStatus("success");
+    } catch {
+      setCopyStatus("error");
     }
-    return [
-      ...(step.command?.length ? [{ kind: "command", text: step.command.join(" "), stepName: step.name, sequence: Number.MAX_SAFE_INTEGER }] : []),
-      ...(step.stdout ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "output", text, stepName: step.name, sequence: Number.MAX_SAFE_INTEGER })),
-      ...(step.stderr ?? "").split(/\r?\n/).filter(Boolean).map((text) => ({ kind: "error", text, stepName: step.name, sequence: Number.MAX_SAFE_INTEGER })),
-    ];
-  })).sort((left, right) => left.sequence - right.sequence);
+  };
 
   const loadArtifacts = async () => {
     const runId = run.id;
@@ -901,10 +976,10 @@ const PipelineRun = () => {
           ? "Failed"
           : groupStages.some((stage) => stage.status === "Running")
             ? "Running"
-            : groupStages.every((stage) => stage.status === "Passed")
-              ? "Passed"
+            : groupStages.every((stage) => stage.status === "Passed" || stage.status === "Skipped")
+              ? groupStages.every((stage) => stage.status === "Skipped") ? "Skipped" : "Passed"
               : "Pending";
-        const completedStages = groupStages.filter((stage) => stage.status === "Passed").length;
+        const completedStages = groupStages.filter((stage) => stage.status === "Passed" || stage.status === "Skipped").length;
         const groupDurationSeconds = getGroupDurationSeconds(groupStages, currentTime);
         const groupDuration = groupDurationSeconds == null ? "" : formatDuration(groupDurationSeconds);
         const GroupIcon = groupStages[0]?.icon ?? FileCode2;
@@ -916,7 +991,7 @@ const PipelineRun = () => {
                 {groupStatus === "Passed" && <img src={completedStagePng} alt="" className="pipeline-run-group-status-image" />}
                 {groupStatus === "Running" && <RunningStageIcon />}
                 {groupStatus === "Failed" && <FailedStageIcon />}
-                {groupStatus === "Pending" && (
+                {(groupStatus === "Pending" || groupStatus === "Skipped") && (
                   <span className="pipeline-run-group-pending-icon"><Hourglass size={24} strokeWidth={1.7} /></span>
                 )}
               </div>
@@ -945,7 +1020,7 @@ const PipelineRun = () => {
                         {stage.status === "Passed" && <span className="group-stage-passed"><Check size={9} strokeWidth={3} /></span>}
                         {stage.status === "Running" && <span className="group-stage-running"><RunningStageIcon /></span>}
                         {stage.status === "Failed" && <span className="group-stage-failed"><CircleX size={11} strokeWidth={2.5} /></span>}
-                        {stage.status === "Pending" && <Circle size={10} strokeWidth={1.5} />}
+                        {(stage.status === "Pending" || stage.status === "Skipped") && <Circle size={10} strokeWidth={1.5} />}
                       </div>
                       <span
                         className={`pipeline-run-group-stage-name ${stage.status === "Running" ? "running" : stage.status === "Failed" ? "failed" : ""}`}
@@ -985,19 +1060,25 @@ const PipelineRun = () => {
       ? artifactState.artifacts.filter((artifact) => artifact.stage_definition_id === getStageId(stage))
       : [];
     const normalizedSearch = logSearch.trim().toLowerCase();
-    const logsTruncated = stage.steps.some((step) => step.logsTruncated);
     const logRows = getStageLogRows(stage).filter((entry) => (
       (logLevel === "all" || entry.level.toLowerCase() === logLevel)
       && (logStep === "all" || entry.stepName === logStep)
       && (!normalizedSearch || entry.message.toLowerCase().includes(normalizedSearch))
     ));
-    const logText = formatStageLogs(stage);
+    const logText = formatStageLogs(stage, selectedStepRunId);
     const scopedReports = reportState.runId === run.id
       ? reportState.reports.filter((item) => item.artifact.stage_definition_id === getStageId(stage))
       : [];
 
-    const downloadLogs = () => {
-      const blob = new Blob([logText], { type: "text/plain;charset=utf-8" });
+    const downloadLogs = async () => {
+      const records = await loadCompleteLogs(stage.runId, selectedStepRunId);
+      const stepNames = new Map(stage.steps.map((step) => [step.id, step.name]));
+      const completeLogText = records.length
+        ? `${records.map((entry) =>
+          `${entry.created_at ? new Date(entry.created_at).toLocaleTimeString() : "—"} [${entry.level}] [${stage.name}] [${stepNames.get(entry.step_run_id) ?? entry.step_run_id}] ${entry.message}`
+        ).join("\n")}\n`
+        : logText;
+      const blob = new Blob([completeLogText], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1038,7 +1119,9 @@ const PipelineRun = () => {
                     ? "Stage is currently running..."
                     : stage.status === "Failed"
                       ? "Stage stopped after a failed step."
-                      : "Stage is waiting to run."}
+                      : stage.status === "Skipped"
+                        ? "Stage was not applicable and was skipped."
+                        : "Stage is waiting to run."}
               </p>
             </div>
           </div>
@@ -1178,11 +1261,6 @@ const PipelineRun = () => {
 
           {activeTab === "logs" && (
             <>
-              {logsTruncated && (
-                <p role="status" className="pipeline-api-error">
-                  Older log entries are not shown in this bounded live view. Use the paginated log API to retrieve the complete retained log.
-                </p>
-              )}
               <div
                 className="stage-details-log-table"
                 ref={logContainerRef}
@@ -1369,6 +1447,8 @@ const PipelineRun = () => {
                 <span>Step logs</span>
               </div>
               <div className="pipeline-run-logs-status">
+                <button type="button" onClick={() => void downloadPipelineLogs()}><Download size={13} /> Download logs</button>
+                <button type="button" onClick={() => void copyPipelineLogs()}><Copy size={13} /> {copyStatus === "success" ? "Copied" : copyStatus === "error" ? "Copy failed" : "Copy logs"}</button>
                 <span className={`pipeline-run-status-badge ${run.status.toLowerCase()}`}><span className="pipeline-run-status-dot" />{run.status}</span>
                 <strong>{runDurationSeconds == null ? "—" : formatDuration(runDurationSeconds)}</strong>
               </div>
