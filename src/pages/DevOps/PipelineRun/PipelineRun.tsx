@@ -1,8 +1,8 @@
 import {
+  ArrowLeft,
   Box,
   Check,
   Circle,
-  CircleX,
   Clock3,
   Copy,
   Download,
@@ -11,6 +11,7 @@ import {
   FileCode2,
   GitBranch,
   GitPullRequest,
+  Logs,
   Layers3,
   Hourglass,
   MoreHorizontal,
@@ -18,9 +19,9 @@ import {
   Settings,
   ShieldCheck,
   TestTube2,
+  X,
 } from "lucide-react";
 import heartCrackIcon from "../../../assets/logo/heart-crack.svg";
-import heartCircleCheckIcon from "../../../assets/logo/heartcirclecheck.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
@@ -30,7 +31,13 @@ import type { ExecutionStatus, ResolvedDefinition, RunArtifact, RunLogRecord, St
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepGif from "../../../assets/pipeline/running-step.gif";
-import completedStagePng from "../../../assets/pipeline/completed-stage.png";
+import sourceStageIcon from "../../../assets/pipeline/source.svg";
+import validateStageIcon from "../../../assets/pipeline/validate.svg";
+import buildStageIcon from "../../../assets/pipeline/build.svg";
+import testStageIcon from "../../../assets/pipeline/test.svg";
+import securityStageIcon from "../../../assets/pipeline/security.svg";
+import packageStageIcon from "../../../assets/pipeline/package.svg";
+import deployStageIcon from "../../../assets/pipeline/deploy.svg";
 import {
   dependencyStrategies,
   getStepVisualStatus,
@@ -87,6 +94,10 @@ const getStageStatusClass = (status: PipelineStage["status"]) => {
 
 const getStageId = (stage: PipelineStage) => stage.id ?? stage.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+const isDeliveryLabel = (value: string) =>
+  /^(continuous\s+delivery|cd\b|dev\b|qa\b|uat\b|pre-prod\b|staging\b|prod\b|production\b|deploy|release)/i
+    .test(value.trim());
+
 const getStatus = (status: ExecutionStatus): PipelineStage["status"] => {
   if (status === "PASSED") return "Passed";
   if (status === "RUNNING") return "Running";
@@ -139,6 +150,18 @@ const getRunStageIcon = (name: string): PipelineStage["icon"] => {
   if (upperName.includes("PACKAGE") || upperName.includes("BUILD")) return Package;
   if (upperName.includes("DEPLOY")) return Box;
   return FileCode2;
+};
+
+const getGroupIconAsset = (name: string) => {
+  const upperName = name.toUpperCase();
+  if (upperName.includes("SOURCE")) return sourceStageIcon;
+  if (upperName.includes("VALIDATE")) return validateStageIcon;
+  if (upperName.includes("SECURITY")) return securityStageIcon;
+  if (upperName.includes("TEST")) return testStageIcon;
+  if (upperName.includes("PACKAGE")) return packageStageIcon;
+  if (upperName.includes("DEV") || upperName.includes("DEPLOY")) return deployStageIcon;
+  if (upperName.includes("BUILD")) return buildStageIcon;
+  return sourceStageIcon;
 };
 
 const mapStep = (
@@ -487,6 +510,7 @@ const PipelineRun = () => {
   const [logSearch, setLogSearch] = useState("");
   const [logLevel, setLogLevel] = useState("all");
   const [logStep, setLogStep] = useState("all");
+  const [showFullLogs, setShowFullLogs] = useState(false);
   const [logFollowState, setLogFollowState] = useState({ stageId: "", following: true });
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [reportState, setReportState] = useState<{
@@ -551,6 +575,12 @@ const PipelineRun = () => {
       }))
       .filter((group) => group.stages.length > 0);
   }, [resolvedDefinition, stages]);
+  const cdStageGroups = useMemo(() => stageGroups.filter((group) =>
+    isDeliveryLabel(group.name) || isDeliveryLabel(group.id)
+  ), [stageGroups]);
+  const ciStageGroups = useMemo(() => stageGroups.filter((group) =>
+    !isDeliveryLabel(group.name) && !isDeliveryLabel(group.id)
+  ), [stageGroups]);
   const allStages = stages;
 
   const selectedGroupId = searchParams.get("group");
@@ -587,6 +617,7 @@ const PipelineRun = () => {
   }, [setSearchParams]);
 
   const applyStageSelection = (stage: PipelineStage, groupId?: string) => {
+    setShowFullLogs(false);
     setCopyStatus("idle");
     setLogSearch("");
     setLogLevel("all");
@@ -596,6 +627,7 @@ const PipelineRun = () => {
   };
 
   const applyGroupSelection = (groupId: string) => {
+    setShowFullLogs(false);
     setCopyStatus("idle");
     setLogSearch("");
     setLogLevel("all");
@@ -781,6 +813,11 @@ const PipelineRun = () => {
     setActiveTab("logs");
   };
 
+  const toggleFullLogs = () => {
+    if (selectedStage) clearStageSelection();
+    setShowFullLogs((current) => !current);
+  };
+
   const handleLogScroll = () => {
     const container = logContainerRef.current;
     if (!container || !selectedStageKey) return;
@@ -836,15 +873,15 @@ const PipelineRun = () => {
               : ""
           }`}
         >
-          <div className="pipeline-stage-status-circle">
-            {stage.status === "Passed" && (
+          {!compact && <div className="pipeline-stage-status-circle">
+            {/* {stage.status === "Passed" && (
               <span className="pipeline-stage-success-icon" aria-hidden="true">
                 <img src={completedStagePng} alt="" className="pipeline-stage-status-image" />
                 <span className="pipeline-stage-success-icon-mask">
                   <img src={heartCircleCheckIcon} alt="" />
                 </span>
               </span>
-            )}
+            )} */}
 
             {stage.status === "Running" && <RunningStageIcon />}
 
@@ -855,7 +892,7 @@ const PipelineRun = () => {
                 <Hourglass size={24} strokeWidth={1.7} />
               </span>
             )}
-          </div>
+          </div>}
 
 
           <div className="pipeline-stage-header">
@@ -905,7 +942,7 @@ const PipelineRun = () => {
 
                   {step.status === "failed" && (
                     <span className="step-failed">
-                      <CircleX size={12} strokeWidth={2.5} />
+                      <X size={9} strokeWidth={3} />
                     </span>
                   )}
 
@@ -982,24 +1019,24 @@ const PipelineRun = () => {
         const completedStages = groupStages.filter((stage) => stage.status === "Passed" || stage.status === "Skipped").length;
         const groupDurationSeconds = getGroupDurationSeconds(groupStages, currentTime);
         const groupDuration = groupDurationSeconds == null ? "" : formatDuration(groupDurationSeconds);
-        const GroupIcon = groupStages[0]?.icon ?? FileCode2;
+        const groupIconAsset = getGroupIconAsset(group.name);
 
         return (
           <div className="pipeline-run-group-wrapper" key={group.id}>
             <section className={`pipeline-run-group-card pipeline-run-group-${getStageStatusClass(groupStatus)}`}>
-              <div className="pipeline-run-group-status-circle">
+              {/* <div className="pipeline-run-group-status-circle">
                 {groupStatus === "Passed" && <img src={completedStagePng} alt="" className="pipeline-run-group-status-image" />}
                 {groupStatus === "Running" && <RunningStageIcon />}
                 {groupStatus === "Failed" && <FailedStageIcon />}
                 {(groupStatus === "Pending" || groupStatus === "Skipped") && (
                   <span className="pipeline-run-group-pending-icon"><Hourglass size={24} strokeWidth={1.7} /></span>
                 )}
-              </div>
+              </div> */}
 
               <div className="pipeline-run-group-content">
                 <div className="pipeline-run-group-header">
                   <div className="pipeline-run-group-title">
-                    <GroupIcon size={16} strokeWidth={1.8} />
+                    <img src={groupIconAsset} alt="" className="pipeline-run-group-title-icon" />
                     <strong title={group.name}>{group.name}</strong>
                   </div>
                   <span className="pipeline-run-group-count">{completedStages}/{groupStages.length}</span>
@@ -1019,7 +1056,7 @@ const PipelineRun = () => {
                       <div className="pipeline-run-group-stage-indicator">
                         {stage.status === "Passed" && <span className="group-stage-passed"><Check size={9} strokeWidth={3} /></span>}
                         {stage.status === "Running" && <span className="group-stage-running"><RunningStageIcon /></span>}
-                        {stage.status === "Failed" && <span className="group-stage-failed"><CircleX size={11} strokeWidth={2.5} /></span>}
+                        {stage.status === "Failed" && <span className="group-stage-failed"><X size={8} strokeWidth={3} /></span>}
                         {(stage.status === "Pending" || stage.status === "Skipped") && <Circle size={10} strokeWidth={1.5} />}
                       </div>
                       <span
@@ -1154,7 +1191,7 @@ const PipelineRun = () => {
 
                   {step.status === "failed" && (
                     <span className="step-failed">
-                      <CircleX size={12} strokeWidth={2.5} />
+                      <X size={9} strokeWidth={3} />
                     </span>
                   )}
 
@@ -1418,6 +1455,15 @@ const PipelineRun = () => {
         <div className="pipeline-run-title-row">
           <h1>Pipeline run</h1>
           <div className="pipeline-run-card-actions">
+            <button
+              type="button"
+              className={`pipeline-run-full-logs-button ${showFullLogs ? "active" : ""}`}
+              onClick={toggleFullLogs}
+              aria-pressed={showFullLogs}
+            >
+              <Logs size={14} />
+              Full logs
+            </button>
             <button type="button" className="pipeline-run-icon-button" aria-label="Pipeline settings"><Settings size={15} /></button>
             <button type="button" className="pipeline-run-icon-button" aria-label="More pipeline actions"><MoreHorizontal size={16} /></button>
           </div>
@@ -1434,16 +1480,35 @@ const PipelineRun = () => {
       </div>
       {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
 
-      {!selectedStage && (
+      {!selectedStage && !showFullLogs && (
         <>
-          <div className="pipeline-run-pipeline-heading"><h2>Pipeline</h2></div>
-          {renderGroupFlow(stageGroups)}
+          {ciStageGroups.length > 0 && (
+            <>
+              <div className="pipeline-run-pipeline-heading"><h2>Continuous Integration (CI)</h2></div>
+              {renderGroupFlow(ciStageGroups)}
+            </>
+          )}
 
-          <div className="pipeline-run-logs-section">
+          {cdStageGroups.length > 0 && (
+            <section className="pipeline-run-cd-section">
+              <div className="pipeline-run-pipeline-heading pipeline-run-cd-heading">
+                <h2>Continuous delivery/deployment (CD)</h2>
+              </div>
+              {renderGroupFlow(cdStageGroups)}
+            </section>
+          )}
+        </>
+      )}
+
+      {!selectedStage && showFullLogs && (
+        <div className="pipeline-run-logs-section pipeline-run-full-logs-section">
             <div className="pipeline-run-logs-heading">
               <div className="pipeline-run-logs-title">
+                <button type="button" className="pipeline-run-logs-back" onClick={toggleFullLogs}>
+                  <ArrowLeft size={13} /> Back to stages
+                </button>
                 <TerminalIcon />
-                <h2>Pipeline</h2>
+                <h2>Full logs</h2>
                 <span>Step logs</span>
               </div>
               <div className="pipeline-run-logs-status">
@@ -1461,7 +1526,6 @@ const PipelineRun = () => {
               ))}
             </div>
           </div>
-        </>
       )}
 
       {selectedStage && (

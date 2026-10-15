@@ -104,6 +104,11 @@
   background: rgba(40, 121, 255, 0.1);
 }
 
+.pipeline-run-status-row .pipeline-run-status-badge.failed,
+.pipeline-run-status-row .pipeline-run-status-badge.passed {
+  animation: pipeline-running-blink 1.2s ease-in-out infinite;
+}
+
 .pipeline-run-status-row .pipeline-run-status-badge.running .pipeline-run-status-dot,
 .pipeline-run-logs-status .pipeline-run-status-badge.running .pipeline-run-status-dot {
   background: #2879ff;
@@ -206,6 +211,30 @@
   gap: 7px;
 
   flex-shrink: 0;
+}
+
+.pipeline-run-full-logs-button {
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid #dce4ed;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #526174;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pipeline-run-full-logs-button:hover,
+.pipeline-run-full-logs-button.active {
+  border-color: #a9c8ff;
+  background: #eef5ff;
+  color: #1e6fe4;
 }
 
 .pipeline-run-icon-button {
@@ -1093,6 +1122,10 @@
   margin-top: 1px;
 }
 
+.pipeline-run-full-logs-section {
+  margin-top: 14px;
+}
+
 .pipeline-run-logs-heading {
   min-height: 39px;
 
@@ -1117,6 +1150,26 @@
   align-items: center;
 
   gap: 8px;
+}
+
+.pipeline-run-logs-back {
+  height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid #d6e0ea;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #526174;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pipeline-run-logs-back:hover {
+  background: #f5f8fb;
 }
 
 .pipeline-run-logs-title h2 {
@@ -1151,6 +1204,26 @@
   align-items: center;
 
   gap: 10px;
+}
+
+.pipeline-run-logs-status button {
+  height: 27px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid #d6e0ea;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #526174;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pipeline-run-logs-status button:hover {
+  background: #f5f8fb;
 }
 
 .pipeline-run-logs-status strong {
@@ -2117,7 +2190,7 @@
   overflow-x: auto;
   overflow-y: hidden;
 
-  padding-top: 52px;
+  /* padding-top: 52px; */
   padding-bottom: 28px;
 
   box-sizing: border-box;
@@ -2263,6 +2336,14 @@
 
   gap: 7px;
 }
+
+.pipeline-run-group-title-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex: 0 0 16px;
+  object-fit: contain;
+}
 .pipeline-run-group-title svg {
   width: 16px;
   height: 16px;
@@ -2334,6 +2415,7 @@
   border-color: #2879ff;
   background: #f4f8ff;
   color: #1e6fe4;
+  animation: pipeline-running-blink 1.2s ease-in-out infinite;
 }
 
 .pipeline-run-group-status.pending {
@@ -2346,6 +2428,22 @@
   border-color: #ff4b4b;
   background: #fff3f3;
   color: #ef3f3f;
+}
+
+.pipeline-run-group-status.passed .status-small-dot {
+  background: #12ad5c;
+}
+
+.pipeline-run-group-status.running .status-small-dot {
+  background: #2879ff;
+}
+
+.pipeline-run-group-status.pending .status-small-dot {
+  background: #9aabc0;
+}
+
+.pipeline-run-group-status.failed .status-small-dot {
+  background: #ef3f3f;
 }
 
 .pipeline-run-group-duration {
@@ -2459,7 +2557,8 @@
 
   border-radius: 50%;
 
-  color: #e53935;
+  background: #ef3f3f;
+  color: #ffffff;
 }
 
 
@@ -2643,7 +2742,7 @@
 /* Compact resolved pipeline groups, matching the original heart-node visual language. */
 .pipeline-run-groups {
   gap: 0;
-  padding: 36px 8px 12px 0;
+  /* padding: 0 8px 12px 0; */
 }
 
 .pipeline-run-group-wrapper {
@@ -3199,7 +3298,7 @@
 /* Pre-CI/CD-redesign overview recovery. */
 .pipeline-run-groups {
   gap: 0;
-  padding: 52px 0 28px;
+  padding: 20px 0 28px;
 }
 
 .pipeline-run-group-wrapper {
