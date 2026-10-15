@@ -34,7 +34,7 @@ const AddPipeline = () => {
       });
 
       navigate(`/devops/projects/${projectId}/configure`, {
-        state: { pipelineId: pipeline.id },
+        state: { pipelineId: pipeline.id, pipelineName: pipeline.name },
       });
     } catch (error) {
       setErrorMessage(

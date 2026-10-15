@@ -35,6 +35,9 @@ const DevOpsLayout = () => {
     useState(true);
 
   const [projectName, setProjectName] = useState("");
+  const configurationState = location.state as { pipelineId?: string; pipelineName?: string } | null;
+  const [configurationPipelineName, setConfigurationPipelineName] = useState(configurationState?.pipelineName ?? "");
+  const configurationPipelineId = configurationState?.pipelineId;
 
   useEffect(() => {
     if (!projectId) {
@@ -55,6 +58,19 @@ const DevOpsLayout = () => {
 
     return () => { active = false; };
   }, [projectId]);
+
+  useEffect(() => {
+    if (!location.pathname.includes("/configure") || !configurationPipelineId) return;
+
+    let active = true;
+    api.getPipeline(configurationPipelineId)
+      .then((pipeline) => {
+        if (active) setConfigurationPipelineName(pipeline.name);
+      })
+      .catch(() => undefined);
+
+    return () => { active = false; };
+  }, [configurationPipelineId, location.pathname]);
 
   /* =========================================================
      PAGE TITLE
@@ -102,8 +118,8 @@ const DevOpsLayout = () => {
 
   const configurationTitle =
     configurationMode === "cd"
-      ? "CD Configuration"
-      : "CI Configuration";
+      ? "CD Configure"
+      : "CI Configure";
 
   /* =========================================================
      BREADCRUMB
@@ -128,6 +144,13 @@ const DevOpsLayout = () => {
           <span className="account-breadcrumb-separator">
             &gt;
           </span>
+
+          {configurationPipelineName && (
+            <>
+              <span>{configurationPipelineName}</span>
+              <span className="account-breadcrumb-separator">&gt;</span>
+            </>
+          )}
 
           <strong>
             {configurationTitle}

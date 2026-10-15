@@ -30,6 +30,9 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import type { LucideIcon } from "lucide-react";
 
 import { api } from "../../../api/client";
+import azureMicrosoftIcon from "../../../assets/logo/azure-microsoft.svg";
+import fastApiIcon from "../../../assets/logo/fastapi.svg";
+import pythonIcon from "../../../assets/logo/python.svg";
 import type {
   ComponentLanguage,
   ComponentFramework,
@@ -104,6 +107,7 @@ const CDConfiguration = ({
   projectId?: string;
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   type CdStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
   type Strategy = "Zero-Downtime" | "Blue-Green" | "Canary" | "A/B Traffic Split";
@@ -235,12 +239,12 @@ const CDConfiguration = ({
 
   const cdSteps = [
     { number: 1, title: "Deployment", subtitle: "Target", icon: Target },
-    { number: 2, title: "Cloud", subtitle: "Configuration", icon: Cloud },
-    { number: 3, title: "Runtime &", subtitle: "Networking", icon: Layers },
-    { number: 4, title: "Container", subtitle: "Registry", icon: Cpu },
-    { number: 5, title: "Environment", subtitle: "Mapping", icon: Database },
-    { number: 6, title: "Promotion", subtitle: "Policy", icon: GitBranch },
-    { number: 7, title: "Deployment", subtitle: "Strategy", icon: Cloud },
+    { number: 2, title: "Deployment", subtitle: "Strategy", icon: Cloud },
+    { number: 3, title: "Cloud", subtitle: "Configuration", icon: Layers },
+    { number: 4, title: "Runtime &", subtitle: "Networking", icon: Cpu },
+    { number: 5, title: "Container", subtitle: "Registry", icon: Database },
+    { number: 6, title: "Environment", subtitle: "Mapping", icon: GitBranch },
+    { number: 7, title: "Promotion", subtitle: "Policy", icon: Shield },
   ] as const;
 
   const handleCdSaveAndNext = () => {
@@ -1340,7 +1344,7 @@ const CDConfiguration = ({
         <button
           type="button"
           className="pipeline-config-nav-item"
-          onClick={() => navigate(`/devops/projects/${projectId ?? ""}/configure?mode=ci`)}
+          onClick={() => navigate(`/devops/projects/${projectId ?? ""}/configure?mode=ci`, { state: location.state })}
         >
           <Settings size={18} />
           <span>CI Configure</span>
@@ -1429,7 +1433,7 @@ const CDConfiguration = ({
 
                 {index < cdSteps.length - 1 && (
                   <div
-                    className={`pipeline-step-line ${isCompleted ? "active" : ""}`}
+                    className={`pipeline-step-line ${isCompleted ? "active" : isActive ? "in-progress" : ""}`}
                     style={{ flex: 1, width: "auto", minWidth: 10 }}
                   />
                 )}
@@ -1438,7 +1442,7 @@ const CDConfiguration = ({
           })}
         </div>
 
-        <section className="pipeline-summary-card">
+        <section className="pipeline-summary-card cd-pipeline-summary-card">
           <div className="pipeline-summary-top">
             <div className="pipeline-created">
               <CalendarDays size={14} />
@@ -1446,7 +1450,29 @@ const CDConfiguration = ({
             </div>
             <span className="pipeline-more">•••</span>
           </div>
-          <h2>Backend</h2>
+          <div className="cd-summary-stack">
+            <h2>Backend</h2>
+            <span className="cd-summary-divider" />
+            <span>
+              <img className="cd-summary-icon" src={pythonIcon} alt="" aria-hidden="true" />
+              Python
+            </span>
+            <span className="cd-summary-divider" />
+            <span>
+              <img className="cd-summary-icon" src={fastApiIcon} alt="" aria-hidden="true" />
+              FastAPI
+            </span>
+            <span className="cd-summary-divider" />
+            <span>
+              <img
+                className="cd-summary-icon cd-summary-icon-wide"
+                src={azureMicrosoftIcon}
+                alt=""
+                aria-hidden="true"
+              />
+              OCI Container
+            </span>
+          </div>
           <p>Containerized backend application with FastAPI, ready for automated deployment.</p>
         </section>
 
@@ -1461,8 +1487,8 @@ const CDConfiguration = ({
             </div>
 
             <div className="component-fields">
-              {field("Delivery Target", renderSelect(deploymentTarget, setDeploymentTarget, ["Azure Container Apps", "Azure Kubernetes Service", "Kubernetes"]))}
               {field("Cloud Provider", renderSelect(cloudProvider, setCloudProvider, ["Microsoft Azure", "Amazon Web Services", "Google Cloud"]))}
+              {field("Delivery Target", renderSelect(deploymentTarget, setDeploymentTarget, ["Azure Container Apps", "Azure Kubernetes Service", "Kubernetes"]))}
               {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed", "Container Deployment"]))}
               {field("Revision Mode", renderSelect(revisionMode, setRevisionMode, ["Single Revision", "Multiple Revision"]))}
               {field("Traffic Strategy", renderSelect(trafficStrategy, setTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
@@ -1471,10 +1497,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 2 && (
+        {cdStep === 3 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">2</div>
+              <div className="config-step-number">3</div>
               <div>
                 <h2>Azure Configuration</h2>
                 <p>Connect and configure your Azure account, authentication, and Container Apps environment.</p>
@@ -1522,10 +1548,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 3 && (
+        {cdStep === 4 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">3</div>
+              <div className="config-step-number">4</div>
               <div>
                 <h2>Runtime &amp; Networking</h2>
                 <p>Configure identity, networking and runtime settings for your container app.</p>
@@ -1549,10 +1575,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 4 && (
+        {cdStep === 5 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">4</div>
+              <div className="config-step-number">5</div>
               <div>
                 <h2>Container Registry</h2>
                 <p>Configure your container registry for image storage and access.</p>
@@ -1575,10 +1601,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 5 && (
+        {cdStep === 6 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">5</div>
+              <div className="config-step-number">6</div>
               <div>
                 <h2>Environment Mapping</h2>
                 <p>Map your container app names for each environment.</p>
@@ -1593,10 +1619,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 6 && (
+        {cdStep === 7 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">6</div>
+              <div className="config-step-number">7</div>
               <div>
                 <h2>Promotion Policy</h2>
                 <p>Configure promotion and approval rules for your deployments.</p>
@@ -1623,10 +1649,10 @@ const CDConfiguration = ({
           </section>
         )}
 
-        {cdStep === 7 && (
+        {cdStep === 2 && (
           <section className="component-config-card">
             <div className="config-card-heading">
-              <div className="config-step-number">7</div>
+              <div className="config-step-number">2</div>
               <div>
                 <h2>Deployment Strategy</h2>
                 <p>Select the deployment method and strategy. Strategy-specific options will appear after you make a selection.</p>
@@ -1669,7 +1695,7 @@ const PipelineConfiguration = () => {
 
   const configurationMode =
     searchParams.get("mode") || "ci";
-  const isCdFlowEnabled = false;
+  const isCdFlowEnabled = true;
 
   const [currentStep, setCurrentStep] =
     useState<PipelineStep>(1);
@@ -2042,7 +2068,8 @@ const PipelineConfiguration = () => {
             className="pipeline-config-nav-item"
             onClick={() =>
               navigate(
-                `/devops/projects/${projectId ?? ""}/configure?mode=cd`
+                `/devops/projects/${projectId ?? ""}/configure?mode=cd`,
+                { state: location.state }
               )
             }
           >

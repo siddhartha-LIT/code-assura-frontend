@@ -405,7 +405,7 @@ const ProjectDetails = () => {
                         onClick={(event) => {
                           event.stopPropagation();
                           if (!isConfigured) {
-                            navigate(`/devops/projects/${project.id}/configure`, { state: { pipelineId: pipeline.id } });
+                            navigate(`/devops/projects/${project.id}/configure`, { state: { pipelineId: pipeline.id, pipelineName: pipeline.name } });
                           }
                         }}
                         disabled={isConfigured}
