@@ -1,8 +1,10 @@
 import {
   CalendarDays,
   CircleGauge,
+  ExternalLink,
   Eye,
   GitBranch,
+  History,
   MoreHorizontal,
   Play,
   Plus,
@@ -17,12 +19,13 @@ import {
 } from "react-router-dom";
 
 import { api } from "../../../api/client";
-import type { PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
+import type { Component, PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
 import checkCircleIcon from "../../../assets/logo/checkcircle.svg";
 
 import "./ProjectDetails.css";
 
 interface PipelineData {
+  components: Component[];
   repositories: Repository[];
   triggers: PipelineTrigger[];
   latestRun?: RunSummary;
@@ -42,6 +45,8 @@ const ProjectDetails = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [startingPipelineId, setStartingPipelineId] = useState("");
   const [runError, setRunError] = useState("");
+  const [runnerReady, setRunnerReady] = useState(false);
+  const [runnerStatus, setRunnerStatus] = useState("Checking secure runner readiness...");
 
   useEffect(() => {
     if (!projectId) return;
@@ -50,12 +55,14 @@ const ProjectDetails = () => {
     api.getProject(projectId)
       .then(async (loadedProject) => {
         const entries = await Promise.all(loadedProject.pipelines.map(async (pipeline) => {
-          const [repositoryPage, runsPage, triggers] = await Promise.all([
+          const [components, repositoryPage, runsPage, triggers] = await Promise.all([
+            api.listComponents(pipeline.id),
             api.listRepositories(pipeline.id),
             api.listRuns(pipeline.id, 0, 1),
             api.listTriggers(pipeline.id, 0, 100),
           ]);
           return [pipeline.id, {
+            components,
             repositories: repositoryPage.items,
             triggers,
             latestRun: runsPage.items[0],
@@ -76,6 +83,20 @@ const ProjectDetails = () => {
         if (isCurrent) setIsLoading(false);
       });
 
+    api.getAzureRunnerReadiness()
+      .then((readiness) => {
+        if (!isCurrent) return;
+        setRunnerReady(readiness.execution_enabled);
+        setRunnerStatus(readiness.execution_enabled
+          ? "Secure isolated runner ready"
+          : "Run blocked: secure isolated runner execution is disabled");
+      })
+      .catch(() => {
+        if (!isCurrent) return;
+        setRunnerReady(false);
+        setRunnerStatus("Run blocked: secure isolated runner is not configured or verified");
+      });
+
     return () => { isCurrent = false; };
   }, [projectId]);
 
@@ -93,10 +114,14 @@ const ProjectDetails = () => {
      PIPELINE RUN
   ====================================================== */
 
-  const handlePipelineClick = (runId: string) => {
+  const openPipeline = (pipelineId: string) => {
     navigate(
-      `/devops/projects/${projectId}/run/${runId}`
+      `/devops/projects/${projectId}/pipelines/${pipelineId}`
     );
+  };
+
+  const openRun = (pipelineId: string, runId: string) => {
+    navigate(`/devops/projects/${projectId}/pipelines/${pipelineId}/runs/${runId}`);
   };
 
   const handleRunPipeline = async (pipeline: PipelineSummary) => {
@@ -110,7 +135,7 @@ const ProjectDetails = () => {
       const branch = configuredBranch ?? latestRepository?.default_branch;
       if (!latestRepository || !branch) throw new Error("Connect a repository and select a branch before running the pipeline.");
       const run = await api.startLocalRun(pipeline.id, latestRepository.id, branch);
-      navigate(`/devops/projects/${projectId}/run/${run.id}`);
+      navigate(`/devops/projects/${projectId}/pipelines/${pipeline.id}/runs/${run.id}`);
     } catch (error) {
       setRunError(error instanceof Error ? error.message : "Unable to start the pipeline run.");
     } finally {
@@ -146,10 +171,10 @@ const ProjectDetails = () => {
         <div className="project-summary-status">
           <span className={`project-summary-dot ${statusClass(project.status)}`} />
 
-          <span>{statusLabel}</span>
+          <span>Project status: {statusLabel}</span>
 
           <span className="project-summary-count">
-            {successfulRuns}/{project.pipelines.length}
+            Latest runs passed: {successfulRuns}/{project.pipelines.length}
           </span>
         </div>
 
@@ -220,7 +245,7 @@ const ProjectDetails = () => {
           PIPELINES
       ====================================================== */}
 
-      <section className="project-pipelines-card">
+      <section className="project-pipelines-card" id="pipelines">
 
         {/* PIPELINES HEADER */}
 
@@ -261,7 +286,7 @@ const ProjectDetails = () => {
                 </th>
 
                 <th>
-                  CONFIGURATION
+                  CI CONFIGURATION
                 </th>
 
                 <th>
@@ -269,7 +294,7 @@ const ProjectDetails = () => {
                 </th>
 
                 <th>
-                  CREATED
+                  LAST RUN
                 </th>
 
                 <th>
@@ -286,21 +311,28 @@ const ProjectDetails = () => {
                 const data = pipelineData[pipeline.id];
                 const repository = data?.repositories[0];
                 const latestRun = data?.latestRun;
-                const isConfigured = Boolean(repository && data?.triggers.length);
-                const pipelineStatus = latestRun?.status ?? (isConfigured ? "READY" : "NOT_CONFIGURED");
+                const enabledTrigger = data?.triggers.find((trigger) => trigger.enabled);
+                // Local runs publish the backend-owned template when the run is
+                // prepared, so current_config_version_id is not a setup prerequisite.
+                const ciConfigured = Boolean(data?.components.length && repository && enabledTrigger);
+                const executionReady = ciConfigured && runnerReady;
+                const runButtonTitle = !ciConfigured
+                  ? "Complete CI setup and click Save and create CI pipeline"
+                  : runnerStatus;
+                const pipelineStatus = latestRun?.status ?? "NO_RUN";
                 return (
                 <tr
                   key={pipeline.id}
-                  onClick={() => latestRun && handlePipelineClick(latestRun.id)}
-                  role={latestRun ? "button" : undefined}
-                  tabIndex={latestRun ? 0 : undefined}
+                  onClick={() => openPipeline(pipeline.id)}
+                  role="button"
+                  tabIndex={0}
                   onKeyDown={(event) => {
-                    if (latestRun && (
+                    if (
                       event.key === "Enter" ||
                       event.key === " "
-                    )) {
+                    ) {
                       event.preventDefault();
-                      handlePipelineClick(latestRun.id);
+                      openPipeline(pipeline.id);
                     }
                   }}
                 >
@@ -336,7 +368,7 @@ const ProjectDetails = () => {
                     <span className="pipeline-branch">
                       <GitBranch size={12} />
 
-                      {data?.triggers.find((trigger) => trigger.enabled)?.branch ?? "Not configured"}
+                      {enabledTrigger?.branch ?? "Not configured"}
                     </span>
                   </td>
 
@@ -352,7 +384,7 @@ const ProjectDetails = () => {
 
                   <td>
                     <span className="pipeline-environment">
-                      {isConfigured ? "Backend template" : "Not configured"}
+                      {ciConfigured ? "CI configured" : "CI not configured"}
                     </span>
                   </td>
 
@@ -362,7 +394,7 @@ const ProjectDetails = () => {
                     <span
                       className={`pipeline-health ${statusClass(pipelineStatus)}`}
                     >
-                      {latestRun?.status ?? (isConfigured ? "Ready" : "Setup needed")}
+                      {latestRun?.status ?? "No runs yet"}
                     </span>
                   </td>
 
@@ -377,7 +409,7 @@ const ProjectDetails = () => {
                   {/* STATUS & ACTIONS */}
 
                   <td>
-                    <div className="pipeline-actions">
+                    <div className="pipeline-actions" title={!executionReady ? runButtonTitle : undefined}>
 
                       <span className={`pipeline-status-badge ${statusClass(pipelineStatus)}`}>
                         {pipelineStatus.replaceAll("_", " ")}
@@ -386,31 +418,69 @@ const ProjectDetails = () => {
                       <button
                         type="button"
                         className="pipeline-action-button"
-                        aria-label={latestRun ? `View ${pipeline.name}` : `Run ${pipeline.name}`}
+                        aria-label={`Open ${pipeline.name} overview`}
+                        title="Pipeline overview"
                         onClick={(event) => {
                           event.stopPropagation();
-
-                          if (latestRun) handlePipelineClick(latestRun.id);
-                          else void handleRunPipeline(pipeline);
+                          openPipeline(pipeline.id);
                         }}
-                        disabled={startingPipelineId === pipeline.id || (!latestRun && !isConfigured)}
                       >
-                        {latestRun ? <Eye size={16} /> : <Play size={16} />}
+                        <ExternalLink size={16} />
                       </button>
 
                       <button
                         type="button"
                         className="pipeline-action-button"
-                        aria-label={`Configure ${pipeline.name}`}
+                        aria-label={`View ${pipeline.name} run history`}
+                        title="Runs / Build History"
                         onClick={(event) => {
                           event.stopPropagation();
-                          if (!isConfigured) {
-                            navigate(`/devops/projects/${project.id}/configure`, { state: { pipelineId: pipeline.id, pipelineName: pipeline.name } });
-                          }
+                          navigate(`/devops/projects/${project.id}/pipelines/${pipeline.id}/runs`);
                         }}
-                        disabled={isConfigured}
+                      >
+                        <History size={16} />
+                      </button>
+
+                      {latestRun && (
+                        <button
+                          type="button"
+                          className="pipeline-action-button"
+                          aria-label={`View latest run for ${pipeline.name}`}
+                          title="View latest run"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openRun(pipeline.id, latestRun.id);
+                          }}
+                        >
+                          <Eye size={16} />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        className="pipeline-action-button"
+                        aria-label={`Configure CI for ${pipeline.name}`}
+                        title="CI Configuration"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(`/devops/projects/${project.id}/pipelines/${pipeline.id}/configure/ci`);
+                        }}
                       >
                         <Settings size={16} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="pipeline-action-button"
+                        aria-label={`Run ${pipeline.name}`}
+                        title={executionReady ? "Run pipeline" : runButtonTitle}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleRunPipeline(pipeline);
+                        }}
+                        disabled={startingPipelineId === pipeline.id || !executionReady}
+                      >
+                        <Play size={16} />
                       </button>
 
                     </div>

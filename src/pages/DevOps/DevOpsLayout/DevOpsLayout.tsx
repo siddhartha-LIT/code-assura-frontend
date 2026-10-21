@@ -1,9 +1,6 @@
 import {
   Box,
   ChevronDown,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
 } from "lucide-react";
 
 import {
@@ -16,19 +13,21 @@ import {
 
 import { useEffect, useState } from "react";
 
-import nexaLogo from "../../../assets/logo/nexalogo.svg";
-import projectsIcon from "../../../assets/logo/Projectsicon.svg";
 import userIcon from "../../../assets/logo/Profile1.svg";
 import settingsIcon from "../../../assets/logo/Settings.svg";
 import accountIcon from "../../../assets/logo/Profile2.svg";
 import { api } from "../../../api/client";
+import { useAuth } from "../../../auth/AuthContext";
+import DevOpsNavigation from "../../../components/DevOpsNavigation/DevOpsNavigation";
+import OrvionBrand from "../../../components/Brand/OrvionBrand";
 
 import "../DevOps/DevOps.css";
 
 const DevOpsLayout = () => {
-  const navigate = useNavigate();
   const location = useLocation();
-  const { projectId } = useParams();
+  const navigate = useNavigate();
+  const auth = useAuth();
+  const { projectId, pipelineId } = useParams();
   const [searchParams] = useSearchParams();
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
@@ -38,6 +37,9 @@ const DevOpsLayout = () => {
   const configurationState = location.state as { pipelineId?: string; pipelineName?: string } | null;
   const [configurationPipelineName, setConfigurationPipelineName] = useState(configurationState?.pipelineName ?? "");
   const configurationPipelineId = configurationState?.pipelineId;
+  const organizationName = auth.session?.organization?.display_name ?? "Verified organization";
+  const userName = auth.session?.email ?? auth.session?.display_name ?? "Authenticated user";
+  const roleName = auth.session?.roles[0]?.replaceAll("_", " ") ?? "member";
 
   useEffect(() => {
     if (!projectId) {
@@ -130,7 +132,7 @@ const DevOpsLayout = () => {
       return (
         <>
           <span>
-            Account: rajesh1357
+            {organizationName}
           </span>
 
           <span className="account-breadcrumb-separator">
@@ -163,7 +165,7 @@ const DevOpsLayout = () => {
       return (
         <>
           <span>
-            Account: rajesh1357
+            {organizationName}
           </span>
 
           <span className="account-breadcrumb-separator">
@@ -188,7 +190,7 @@ const DevOpsLayout = () => {
     return (
       <>
         <span>
-          Account: rajesh1357
+          {organizationName}
         </span>
 
         {pageTitle && (
@@ -217,15 +219,9 @@ const DevOpsLayout = () => {
 
         <div className="header-left">
 
-          {/* NEXA LOGO */}
+          {/* ORVION AI BRAND */}
 
-          <div className="devops-logo-wrapper">
-            <img
-              src={nexaLogo}
-              alt="Nexa"
-              className="devops-logo"
-            />
-          </div>
+          <OrvionBrand className="devops-logo-wrapper" />
 
           <div className="header-divider" />
 
@@ -234,6 +230,7 @@ const DevOpsLayout = () => {
           <button
             type="button"
             className="workspace-selector"
+            onClick={() => navigate("/workspace")}
           >
             <img
               src={userIcon}
@@ -242,11 +239,11 @@ const DevOpsLayout = () => {
             />
 
             <span className="workspace-email">
-              rajesh@lohiyai.com
+              {userName}
             </span>
 
             <span className="owner-badge">
-              Owner
+              {roleName}
             </span>
 
             <ChevronDown
@@ -292,10 +289,11 @@ const DevOpsLayout = () => {
 
           {/* SETTINGS */}
 
-          <button
+          {auth.can("organization:admin") && <button
             type="button"
             className="header-image-button settings-button"
             aria-label="Settings"
+            onClick={() => navigate("/devops/settings")}
           >
             <img
               src={settingsIcon}
@@ -303,14 +301,16 @@ const DevOpsLayout = () => {
               className="header-settings-image"
             />
 
-          </button>
+          </button>}
 
           {/* ACCOUNT */}
 
           <button
             type="button"
             className="header-image-button profile-button"
-            aria-label="Account"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={() => void auth.logout()}
           >
             <img
               src={accountIcon}
@@ -331,108 +331,12 @@ const DevOpsLayout = () => {
             SIDEBAR
         =================================================== */}
 
-        <aside
-          className={`devops-sidebar ${
-            isSidebarCollapsed
-              ? "devops-sidebar-collapsed"
-              : ""
-          }`}
-        >
-          <nav className="sidebar-navigation">
-
-            {/* SIDEBAR COLLAPSE */}
-            <div className="sidebar-collapse-row">
-              <button
-                type="button"
-                className="sidebar-collapse-button"
-                onClick={() =>
-                  setIsSidebarCollapsed((previousState) => !previousState)
-                }
-                aria-label={
-                  isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-                }
-                title={
-                  isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-                }
-              >
-                {isSidebarCollapsed ? (
-                  <PanelLeftOpen size={19} strokeWidth={1.8} />
-                ) : (
-                  <PanelLeftClose size={19} strokeWidth={1.8} />
-                )}
-              </button>
-            </div>
-
-            {/* NEW PROJECT */}
-
-            <button
-              type="button"
-              className={`sidebar-item ${
-                location.pathname ===
-                "/devops/new-project"
-                  ? "sidebar-item-active"
-                  : ""
-              }`}
-              onClick={() =>
-                navigate(
-                  "/devops/new-project"
-                )
-              }
-              title={
-                isSidebarCollapsed
-                  ? "New Project"
-                  : undefined
-              }
-            >
-              <Plus
-                size={19}
-                strokeWidth={1.8}
-              />
-
-              {!isSidebarCollapsed && (
-                <span>
-                  New Project
-                </span>
-              )}
-            </button>
-
-            {/* PROJECTS */}
-
-            <button
-              type="button"
-              className={`sidebar-item ${
-                location.pathname ===
-                "/devops/projects"
-                  ? "sidebar-item-active"
-                  : ""
-              }`}
-              onClick={() =>
-                navigate(
-                  "/devops/projects"
-                )
-              }
-              title={
-                isSidebarCollapsed
-                  ? "Projects"
-                  : undefined
-              }
-            >
-              <img
-                src={projectsIcon}
-                alt=""
-                aria-hidden="true"
-                className="sidebar-project-icon"
-              />
-
-              {!isSidebarCollapsed && (
-                <span>
-                  Projects
-                </span>
-              )}
-            </button>
-
-          </nav>
-        </aside>
+        <DevOpsNavigation
+          collapsed={isSidebarCollapsed}
+          onToggle={() => setIsSidebarCollapsed((previous) => !previous)}
+          projectId={projectId}
+          pipelineId={pipelineId ?? configurationPipelineId}
+        />
 
         {/* ===================================================
             MAIN AREA

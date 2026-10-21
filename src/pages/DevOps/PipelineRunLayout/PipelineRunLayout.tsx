@@ -2,12 +2,9 @@ import {
   Box,
   ChevronDown,
   ChevronRight,
-  PanelLeftClose,
-  PanelLeftOpen,
   Home,
   Play,
   RefreshCw,
-  Workflow,
 } from "lucide-react";
 
 import {
@@ -22,10 +19,11 @@ import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
 import type { PipelineSummary, Run, RunLogRecord } from "../../../api/types";
 
-import nexaLogo from "../../../assets/logo/nexalogo.svg";
 import userIcon from "../../../assets/logo/Profile1.svg";
 import settingsIcon from "../../../assets/logo/Settings.svg";
 import accountIcon from "../../../assets/logo/Profile2.svg";
+import DevOpsNavigation from "../../../components/DevOpsNavigation/DevOpsNavigation";
+import OrvionBrand from "../../../components/Brand/OrvionBrand";
 
 import "./PipelineRunLayout.css";
 
@@ -77,7 +75,7 @@ export interface PipelineRunOutletContext {
 }
 
 const PipelineRunLayout = () => {
-  const { projectId, runId } = useParams();
+  const { projectId, pipelineId: routePipelineId, runId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -269,7 +267,7 @@ const PipelineRunLayout = () => {
       if (!branch) throw new Error("No repository branch is configured for this pipeline.");
       const createdRun = await api.startLocalRun(pipeline.id, pipeline.repositoryId, branch);
       setIsPipelineDropdownOpen(false);
-      navigate(`/devops/projects/${projectId}/run/${createdRun.id}`);
+      navigate(`/devops/projects/${projectId}/pipelines/${pipeline.id}/runs/${createdRun.id}`);
     } catch (error) {
       setRunActionError(error instanceof Error ? error.message : "Unable to start a pipeline run.");
     } finally {
@@ -280,34 +278,23 @@ const PipelineRunLayout = () => {
   const handlePipelineSelect = (pipeline: PipelineOption) => {
     setIsPipelineDropdownOpen(false);
     if (pipeline.latestRunId) {
-      navigate(`/devops/projects/${projectId}/run/${pipeline.latestRunId}`);
+      navigate(`/devops/projects/${projectId}/pipelines/${pipeline.id}/runs/${pipeline.latestRunId}`);
     } else {
-      void startPipelineRun(pipeline);
+      navigate(`/devops/projects/${projectId}/pipelines/${pipeline.id}`);
     }
   };
 
   const handleHomeClick = () => {
     navigate("/devops/projects");
   };
-  const sidebarItems = [
-    {
-      label: "Pipelines",
-      icon: Workflow,
-      active: true,
-    },
-  ];
-
   return (
     <div className="pipeline-run-layout">
       {/* ================= HEADER ================= */}
       <header className="pipeline-run-header">
         <div className="pipeline-run-header-left">
-          {/* Nexa logo */}
+          {/* Orvion AI brand */}
           <div className="pipeline-run-logo">
-            <img
-              src={nexaLogo}
-              alt="Nexa"
-            />
+            <OrvionBrand />
           </div>
 
           <div className="pipeline-run-header-divider" />
@@ -514,68 +501,13 @@ const PipelineRunLayout = () => {
       {/* ================= BODY ================= */}
       <div className="pipeline-run-body">
         {/* ================= SIDEBAR ================= */}
-        <aside
-          className={`pipeline-run-sidebar ${
-            isSidebarCollapsed
-              ? "pipeline-run-sidebar-collapsed"
-              : ""
-          }`}
-        >
-          <nav className="pipeline-run-sidebar-nav">
-            <div className="pipeline-run-sidebar-collapse-row">
-              <button
-                type="button"
-                className="pipeline-run-sidebar-collapse-button"
-                onClick={() =>
-                  setIsSidebarCollapsed((previous) => !previous)
-                }
-                aria-label={
-                  isSidebarCollapsed
-                    ? "Expand sidebar"
-                    : "Collapse sidebar"
-                }
-                title={
-                  isSidebarCollapsed
-                    ? "Expand sidebar"
-                    : "Collapse sidebar"
-                }
-              >
-                {isSidebarCollapsed ? (
-                  <PanelLeftOpen size={19} strokeWidth={1.8} />
-                ) : (
-                  <PanelLeftClose size={19} strokeWidth={1.8} />
-                )}
-              </button>
-            </div>
-
-            {/* Main navigation */}
-            <div className="pipeline-run-sidebar-section">
-              {sidebarItems.map((item) => {
-                const Icon = item.icon;
-
-                return (
-                  <div
-                    key={item.label}
-                    className={`pipeline-run-sidebar-item ${
-                      item.active
-                        ? "pipeline-run-sidebar-item-active"
-                        : ""
-                    }`}
-                    title={
-                      isSidebarCollapsed
-                        ? item.label
-                        : undefined
-                    }
-                  >
-                    <Icon size={18} />
-                    <span>{item.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-          </nav>
-        </aside>
+        <DevOpsNavigation
+          collapsed={isSidebarCollapsed}
+          onToggle={() => setIsSidebarCollapsed((previous) => !previous)}
+          projectId={projectId}
+          pipelineId={routePipelineId ?? currentPipeline?.id}
+          runId={runId}
+        />
 
         {/* ================= CONTENT ================= */}
         <main className="pipeline-run-main">

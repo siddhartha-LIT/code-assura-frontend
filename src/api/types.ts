@@ -17,6 +17,149 @@ export interface ApiErrorBody {
   detail?: string | { msg?: string }[];
 }
 
+export interface AuthStatus {
+  enabled: boolean;
+  provider: string | null;
+  login_path: string | null;
+}
+
+export interface AuthSession {
+  actor_type: "user" | "service";
+  display_name: string | null;
+  email: string | null;
+  organization_id: UUID | null;
+  organization: { id: UUID; display_name: string } | null;
+  roles: string[];
+  permissions: string[];
+}
+
+export type AzureAuthenticationMethod = "managed_identity" | "workload_identity" | "azure_cli";
+export type AzureConnectionStatus = "unvalidated" | "connected" | "error";
+export interface AzureConnectionWrite {
+  name: string;
+  tenant_id: string;
+  client_id: string | null;
+  authentication_method: AzureAuthenticationMethod;
+  default_subscription_id: string | null;
+}
+export interface AzureConnection extends AzureConnectionWrite {
+  id: UUID;
+  organization_id: UUID;
+  status: AzureConnectionStatus;
+  last_validated_at: ISODate | null;
+  last_error_code: string | null;
+  last_error_message: string | null;
+  created_at: ISODate;
+  updated_at: ISODate;
+}
+export interface AzureResource {
+  id: string;
+  name: string;
+  resource_type: string;
+  location: string | null;
+  resource_group: string | null;
+  subscription_id: string | null;
+  properties: Record<string, string | boolean | number | null>;
+}
+export interface AzureValidation {
+  connection: AzureConnection;
+  valid: boolean;
+  subscriptions: AzureResource[];
+}
+
+export type AzureReadinessStatus = "configured" | "read_only_verified" | "not_verified" | "blocked";
+export interface AzureRunnerBinding {
+  id: UUID;
+  organization_id: UUID;
+  connection_id: UUID;
+  subscription_id: string;
+  resource_group_name: string;
+  container_apps_environment_resource_id: string;
+  container_apps_job_resource_id: string;
+  acr_registry_resource_id: string;
+  acr_task_resource_id: string;
+  blob_container_resource_id: string;
+  control_plane_identity_resource_id: string;
+  workload_identity_resource_id: string;
+  runner_image: string;
+  cpu_millis: number;
+  memory_mib: number;
+  timeout_seconds: number;
+  allowed_resource_ids: string[];
+  execution_enabled: boolean;
+  created_at: ISODate;
+  updated_at: ISODate;
+}
+export interface AzureReadinessCheck {
+  name: string;
+  status: AzureReadinessStatus;
+  detail: string;
+}
+export interface AzureRunnerReadiness {
+  binding_id: UUID;
+  organization_id: UUID;
+  status: AzureReadinessStatus;
+  execution_enabled: boolean;
+  checked_at: ISODate;
+  checks: AzureReadinessCheck[];
+}
+
+export type DeploymentEnvironment = "dev";
+export type DeploymentStrategyKey = "single_revision" | "blue_green" | "canary";
+export interface DeploymentTargetWrite {
+  azure_connection_id: UUID;
+  subscription_id: string;
+  resource_group: string;
+  acr_resource_id: string;
+  container_app_environment_resource_id: string;
+  container_app_resource_id: string;
+  environment: DeploymentEnvironment;
+}
+export interface DeploymentTarget extends DeploymentTargetWrite {
+  id: UUID;
+  organization_id: UUID;
+  project_id: UUID;
+  pipeline_id: UUID;
+  created_by_user_id: UUID | null;
+  validated_at: ISODate;
+  created_at: ISODate;
+  updated_at: ISODate;
+}
+export interface DeploymentStrategy {
+  key: DeploymentStrategyKey;
+  version: number;
+  display_name: string;
+  provider: string;
+  environments: DeploymentEnvironment[];
+  execution_available: boolean;
+  description: string;
+}
+export interface CDConfigurationWrite {
+  deployment_target_id: UUID;
+  environment: DeploymentEnvironment;
+  strategy_key: DeploymentStrategyKey;
+  strategy_version: number;
+  release_digest: string | null;
+  migration_policy: {
+    enabled: boolean;
+    tool: "alembic" | "flyway" | "liquibase";
+    operation: "upgrade_head" | "migrate";
+    secret_reference: string | null;
+    timeout_seconds: number;
+    verify_schema: boolean;
+  } | null;
+  health_policy: { required: boolean; path: string; timeout_seconds: number };
+  approval_policy: { required_before_deploy: boolean; required_before_promotion: boolean };
+}
+export interface CDConfiguration extends CDConfigurationWrite {
+  id: UUID;
+  organization_id: UUID;
+  pipeline_id: UUID;
+  version: number;
+  created_by_user_id: UUID | null;
+  created_at: ISODate;
+}
+
 export type ProjectStatus = "not_configured" | "success" | "failed";
 export interface ProjectCreate { name: string; description?: string; }
 export interface Project {
@@ -320,4 +463,41 @@ export interface RunArtifact {
   content_type: string;
   size_bytes: number;
   created_at: ISODate;
+}
+
+export type ReleaseStatus = "ready" | "revoked";
+export type ReleaseArtifactKind =
+  | "image"
+  | "build_result"
+  | "test_result"
+  | "security_result";
+
+export interface ReleaseArtifact {
+  id: UUID;
+  kind: ReleaseArtifactKind;
+  reference: string;
+  digest_algorithm: string | null;
+  digest: string | null;
+  sanitized_metadata: Record<string, unknown>;
+  created_at: ISODate;
+}
+
+export interface Release {
+  id: UUID;
+  organization_id: UUID;
+  project_id: UUID;
+  pipeline_id: UUID;
+  run_id: UUID;
+  pipeline_config_version_id: UUID;
+  repository_id: UUID;
+  source_commit: string;
+  deployment_target_id: UUID;
+  azure_connection_id: UUID;
+  registry_resource_id: string;
+  image_reference: string;
+  image_digest: string;
+  status: ReleaseStatus;
+  created_by_user_id: UUID;
+  created_at: ISODate;
+  artifacts: ReleaseArtifact[];
 }

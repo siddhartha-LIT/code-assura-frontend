@@ -1,0 +1,28 @@
+.cdw-state{height:100%;display:grid;place-items:center;color:#66788f}
+.cdw-original-main{background:transparent}
+.cdw-original-stepper{width:100%;max-width:100%;justify-content:center;align-items:flex-start}
+.cdw-step-wrap{display:flex;align-items:flex-start;flex:1;min-width:0}
+.cdw-step-wrap:last-child{flex:0}
+.cdw-original-stepper .pipeline-step{width:auto;min-width:82px;flex:0 0 82px}
+.cdw-original-stepper .pipeline-step strong{min-height:30px;line-height:1.25}
+.cdw-original-stepper .pipeline-step-line{width:auto;min-width:10px;flex:1}
+.cdw-readonly{overflow:hidden;background:#f8fafc}
+.cdw-readonly strong{overflow-wrap:anywhere;color:#344b67;font-size:11px}
+.cdw-unavailable{height:auto;min-height:40px;align-items:flex-start;justify-content:center;flex-direction:column;gap:2px;background:#f8fafc}
+.cdw-unavailable strong{color:#986414;font-size:10px}
+.cdw-unavailable small{color:#8190a3;font-size:8px;line-height:1.25}
+.cdw-strategies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.cdw-strategies button{padding:14px;text-align:left;border:1px solid #dce4ed;border-radius:10px;background:#fff;color:#273c57}
+.cdw-strategies button.selected{border-color:#2864e8;background:#f4f8ff}
+.cdw-strategies button:disabled{opacity:.6}
+.cdw-strategies strong,.cdw-strategies span,.cdw-strategies small{display:block}
+.cdw-strategies span{min-height:38px;margin:7px 0;color:#6c7c91;font-size:10px}
+.cdw-strategies small{color:#8492a3;font-size:9px}
+.cdw-toggle{min-height:40px;display:flex;align-items:center;gap:8px;color:#344b67;font-size:11px;font-weight:700}
+.cdw-review{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.cdw-attest{margin:15px 0 0;padding:12px 12px 12px 30px;border-radius:8px;background:#f0f8f4;color:#26704a;font-size:10px;line-height:1.8}
+.cdw-inline-link{display:inline-block;margin-top:16px;color:#2864e8;font-size:11px;font-weight:700;text-decoration:none}
+.pipeline-save-button:disabled{cursor:not-allowed}
+.cdw-original-main .cd-validation-error{margin-bottom:14px}
+@media(max-width:1050px){.cdw-original-stepper{justify-content:flex-start;overflow-x:auto;padding-bottom:10px}.cdw-step-wrap{min-width:132px}.cdw-strategies,.cdw-review{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.cdw-step-wrap{min-width:125px}.cdw-strategies,.cdw-review{grid-template-columns:1fr}}

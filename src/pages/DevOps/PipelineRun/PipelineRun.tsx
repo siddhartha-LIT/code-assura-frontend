@@ -27,10 +27,11 @@ import type { ComponentType } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { ExecutionStatus, ResolvedDefinition, RunArtifact, RunLogRecord, StageRun, StepRun } from "../../../api/types";
+import type { ExecutionStatus, Release, ResolvedDefinition, RunArtifact, RunLogRecord, StageRun, StepRun } from "../../../api/types";
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
-import runningStepGif from "../../../assets/pipeline/running-step.gif";
+import runningStepIcon from "../../../assets/pipeline/running-step.svg";
+import failedStepIcon from "../../../assets/pipeline/failed-step.svg";
 import sourceStageIcon from "../../../assets/pipeline/source.svg";
 import validateStageIcon from "../../../assets/pipeline/validate.svg";
 import buildStageIcon from "../../../assets/pipeline/build.svg";
@@ -527,6 +528,12 @@ const PipelineRun = () => {
     artifacts: RunArtifact[];
   }>({ runId: "", loading: false, error: "", artifacts: [] });
   const [resolvedDefinition, setResolvedDefinition] = useState<ResolvedDefinition | null>(null);
+  const [releaseState, setReleaseState] = useState<{
+    runId: string;
+    loading: boolean;
+    error: string;
+    items: Release[];
+  }>({ runId: "", loading: false, error: "", items: [] });
   const logContainerRef = useRef<HTMLDivElement | null>(null);
   const logFollowingRef = useRef(true);
   const previousLogStageId = useRef<string | null>(null);
@@ -541,6 +548,7 @@ const PipelineRun = () => {
     selectLogScope,
     loadCompleteLogs,
   } = useOutletContext<PipelineRunOutletContext>();
+  const currentRunId = run?.id;
   const runIsActive = Boolean(run && !TERMINAL_STATUSES.includes(run.status));
   const stages = useMemo(
     () => run?.stages.map((stage) => mapStage(stage, currentTime)) ?? [],
@@ -557,6 +565,25 @@ const PipelineRun = () => {
       .then(setResolvedDefinition)
       .catch(() => setResolvedDefinition(null));
   }, [run?.config_version_id]);
+  useEffect(() => {
+    if (!currentRunId) return;
+    let active = true;
+    void api.listRunReleases(currentRunId)
+      .then((items) => {
+        if (active) setReleaseState({ runId: currentRunId, loading: false, error: "", items });
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setReleaseState({
+            runId: currentRunId,
+            loading: false,
+            error: error instanceof Error ? error.message : "Release evidence is unavailable.",
+            items: [],
+          });
+        }
+      });
+    return () => { active = false; };
+  }, [currentRunId, run?.status]);
   const stageGroups = useMemo(() => {
     const groups = resolvedDefinition?.groups ?? [];
     if (!groups.length) return [{ id: "pipeline", name: "Pipeline", stages }];
@@ -671,6 +698,7 @@ const PipelineRun = () => {
     );
   }
 
+  const latestRelease = releaseState.runId === run.id ? releaseState.items[0] : undefined;
   const fallbackRunDurations = stages
     .map((stage) => stage.elapsedSeconds)
     .filter((duration): duration is number => duration != null);
@@ -933,7 +961,7 @@ const PipelineRun = () => {
                   {step.status === "running" && (
                     <span className="step-running">
                       <img
-                        src={runningStepGif}
+                        src={runningStepIcon}
                         alt=""
                         className="pipeline-step-running-gif"
                       />
@@ -942,7 +970,7 @@ const PipelineRun = () => {
 
                   {step.status === "failed" && (
                     <span className="step-failed">
-                      <X size={9} strokeWidth={3} />
+                      <img src={failedStepIcon} alt="" aria-hidden="true" className="pipeline-step-failed-icon" />
                     </span>
                   )}
 
@@ -1009,10 +1037,10 @@ const PipelineRun = () => {
     <div className="pipeline-run-groups">
       {groups.map((group, groupIndex) => {
         const groupStages = group.stages;
-        const groupStatus: PipelineStage["status"] = groupStages.some((stage) => stage.status === "Failed")
-          ? "Failed"
-          : groupStages.some((stage) => stage.status === "Running")
-            ? "Running"
+        const groupStatus: PipelineStage["status"] = groupStages.some((stage) => stage.status === "Running")
+          ? "Running"
+          : groupStages.some((stage) => stage.status === "Failed")
+            ? "Failed"
             : groupStages.every((stage) => stage.status === "Passed" || stage.status === "Skipped")
               ? groupStages.every((stage) => stage.status === "Skipped") ? "Skipped" : "Passed"
               : "Pending";
@@ -1182,7 +1210,7 @@ const PipelineRun = () => {
                   {step.status === "running" && (
                     <span className="step-running">
                       <img
-                        src={runningStepGif}
+                        src={runningStepIcon}
                         alt=""
                         className="pipeline-step-running-gif"
                       />
@@ -1191,7 +1219,7 @@ const PipelineRun = () => {
 
                   {step.status === "failed" && (
                     <span className="step-failed">
-                      <X size={9} strokeWidth={3} />
+                      <img src={failedStepIcon} alt="" aria-hidden="true" className="pipeline-step-failed-icon" />
                     </span>
                   )}
 
@@ -1479,6 +1507,39 @@ const PipelineRun = () => {
         </div>
       </div>
       {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
+      <section className="pipeline-release-evidence" aria-label="Immutable release evidence">
+        <div>
+          <span className="pipeline-release-label">Immutable release</span>
+          <strong>
+            {releaseState.runId !== run.id || releaseState.loading
+              ? "Checking release evidence"
+              : latestRelease
+                ? latestRelease.status.toUpperCase()
+                : "NOT CREATED"}
+          </strong>
+        </div>
+        <div>
+          <span>Published image</span>
+          <code title={latestRelease?.image_reference ?? run.runtime_outputs.image_digest}>
+            {latestRelease?.image_reference
+              ?? run.runtime_outputs.image_digest
+              ?? "No verified immutable digest"}
+          </code>
+        </div>
+        <div>
+          <span>Source commit</span>
+          <code>{latestRelease?.source_commit ?? run.source_commit ?? "Unavailable"}</code>
+        </div>
+        <div>
+          <span>Run / created</span>
+          <strong>
+            {run.id.slice(0, 8)} · {latestRelease
+              ? new Date(latestRelease.created_at).toLocaleString()
+              : "No release timestamp"}
+          </strong>
+        </div>
+        {releaseState.error && <p role="status">{releaseState.error}</p>}
+      </section>
 
       {!selectedStage && !showFullLogs && (
         <>

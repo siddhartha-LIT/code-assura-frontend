@@ -358,6 +358,7 @@
   width: 100%;
 
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .project-pipelines-table {
@@ -427,9 +428,16 @@
 }
 
 .project-pipelines-empty {
+  width: 100% !important;
   height: 84px;
+  padding: 22px !important;
   color: #667994 !important;
   text-align: center;
+  white-space: normal;
+}
+
+.project-pipelines-table tbody tr:not([role="button"]) {
+  cursor: default;
 }
 
 /* =========================================================

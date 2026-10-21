@@ -2,12 +2,10 @@ import {
   ArrowRight,
   CalendarDays,
   Cloud,
-  Cpu,
   Check,
   ChevronDown,
   CircleCheck,
   Clock3,
-  Database,
   Globe,
   GitBranch,
   GitPullRequest,
@@ -47,7 +45,12 @@ import type {
   TriggerOptions,
   TriggerType,
   Pipeline,
+  AzureConnection,
+  AzureResource,
+  DeploymentStrategy,
+  DeploymentTarget,
 } from "../../../api/types";
+import ComingSoon from "../ComingSoon/ComingSoon";
 
 import "./PipelineConfiguration.css";
 
@@ -103,84 +106,87 @@ const Toggle = ({
 
 const CDConfiguration = ({
   projectId,
+  pipelineId,
 }: {
   projectId?: string;
+  pipelineId?: string;
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
   type CdStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  type Strategy = "Zero-Downtime" | "Blue-Green" | "Canary" | "A/B Traffic Split";
+  type Strategy = "Single revision" | "Blue/Green" | "Canary";
 
   const [cdStep, setCdStep] = useState<CdStep>(1);
-  const [deploymentTarget, setDeploymentTarget] = useState("Azure Container Apps");
-  const [cloudProvider, setCloudProvider] = useState("Microsoft Azure");
+  const [cdError, setCdError] = useState("");
+  const [pipelineDetails, setPipelineDetails] = useState<Pipeline | null>(null);
+  const deploymentTarget = "Azure Container Apps";
+  const cloudProvider = "Microsoft Azure";
   const [deploymentMethod, setDeploymentMethod] = useState("Native / Managed");
-  const [revisionMode, setRevisionMode] = useState("Single Revision");
-  const [trafficStrategy, setTrafficStrategy] = useState("Latest Revision");
-  const [environmentFlow, setEnvironmentFlow] = useState("DEV → QA → UAT → PROD");
+  const revisionMode = "Single Revision";
+  const trafficStrategy = "Latest Revision";
+  const environmentFlow = "DEV";
 
-  const [azureConnection, setAzureConnection] = useState("lit-production");
+  const [azureConnection, setAzureConnection] = useState("");
   const [authenticationMethod, setAuthenticationMethod] = useState("");
-  const [subscription, setSubscription] = useState("LIT-Production");
-  const [resourceGroup, setResourceGroup] = useState("rg-platform");
-  const [containerAppsEnvironment, setContainerAppsEnvironment] = useState("cae-platform");
-  const [environmentRegion, setEnvironmentRegion] = useState("East US");
-  const [containerAppBaseName, setContainerAppBaseName] = useState("backend-api");
-  const [azureValidated, setAzureValidated] = useState(true);
+  const [subscription, setSubscription] = useState("");
+  const [resourceGroup, setResourceGroup] = useState("");
+  const [containerAppsEnvironment, setContainerAppsEnvironment] = useState("");
+  const [containerAppBaseName, setContainerAppBaseName] = useState("");
+  const [azureValidated, setAzureValidated] = useState(false);
+  const [azureConnections, setAzureConnections] = useState<AzureConnection[]>([]);
+  const [azureSubscriptions, setAzureSubscriptions] = useState<AzureResource[]>([]);
+  const [resourceGroups, setResourceGroups] = useState<AzureResource[]>([]);
+  const [registries, setRegistries] = useState<AzureResource[]>([]);
+  const [containerAppsEnvironments, setContainerAppsEnvironments] = useState<AzureResource[]>([]);
+  const [containerApps, setContainerApps] = useState<AzureResource[]>([]);
+  const [acrResourceId, setAcrResourceId] = useState("");
+  const [deploymentStrategies, setDeploymentStrategies] = useState<DeploymentStrategy[]>([]);
+  const [existingTarget, setExistingTarget] = useState<DeploymentTarget | null>(null);
+  const [cdSaving, setCdSaving] = useState(false);
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
 
   // Cloud authentication modal state
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [showClientSecret, setShowClientSecret] = useState(false);
 
   const [servicePrincipalConfig, setServicePrincipalConfig] = useState({
-    connectionName: "lit-production-sp",
-    tenantId: "72f988bf-86f1-41af-91ab-2d7cd011db47",
-    clientId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    clientSecret: "••••••••••••••••••••••",
-    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
-    resourceGroup: "rg-platform",
-    description:
-      "Service principal connection for backend pipeline using LohiyaAI platform",
+    connectionName: "",
+    tenantId: "",
+    clientId: "",
+    clientSecret: "",
+    subscriptionId: "",
+    resourceGroup: "",
+    description: "",
   });
 
   const [managedIdentityConfig, setManagedIdentityConfig] = useState({
-    connectionName: "lit-production-mi",
+    connectionName: "",
     identityType: "User Assigned",
-    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
-    resourceGroup: "rg-platform",
-    managedIdentity: "lohiyai-deploy-mi",
-    description:
-      "Managed identity for backend pipeline using LohiyaAI platform",
+    subscriptionId: "",
+    resourceGroup: "",
+    managedIdentity: "",
+    description: "",
   });
 
   const [oidcConfig, setOidcConfig] = useState({
-    connectionName: "lit-production-oidc",
-    tenantId: "72f988bf-86f1-41af-91ab-2d7cd011db47",
-    clientId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    subscriptionId: "a12b3c4d-5678-90ab-cdef-1234567890ab",
-    resourceGroup: "rg-platform",
-    issuerUrl: "https://oidc.lohiyai.com",
-    subjectIdentifier: "platform:project:backend-pipeline",
+    connectionName: "",
+    tenantId: "",
+    clientId: "",
+    subscriptionId: "",
+    resourceGroup: "",
+    issuerUrl: "",
+    subjectIdentifier: "",
     audience: "api://AzureADTokenExchange",
-    description:
-      "OIDC connection for backend pipeline using LohiyaAI platform",
+    description: "",
   });
 
   const [managedIdentityResolved, setManagedIdentityResolved] =
-    useState(true);
+    useState(false);
   const [oidcFederationVerified, setOidcFederationVerified] =
-    useState(true);
+    useState(false);
 
-  const [managedIdentity, setManagedIdentity] = useState("backend-containerapp-mi");
-  const [ingress, setIngress] = useState("Enabled");
-  const [targetPort, setTargetPort] = useState("8080");
-  const [minReplicas, setMinReplicas] = useState("1");
-  const [maxReplicas, setMaxReplicas] = useState("5");
-  const [runtimeTrafficStrategy, setRuntimeTrafficStrategy] = useState("Latest Revision");
-  const [livenessProbePath, setLivenessProbePath] = useState("/healthz");
   const [readinessProbePath, setReadinessProbePath] = useState("/ready");
-  const [probeTimeout, setProbeTimeout] = useState("3");
 
   const [registryIdentity, setRegistryIdentity] = useState("backend-containerapp-mi");
   const [registryIngress, setRegistryIngress] = useState("Enabled");
@@ -190,13 +196,6 @@ const CDConfiguration = ({
   const [ciPushAccess, setCiPushAccess] = useState(true);
   const [containerPullAccess, setContainerPullAccess] = useState(true);
   const [registryValidated, setRegistryValidated] = useState(false);
-
-  const [environmentMapping, setEnvironmentMapping] = useState({
-    dev: "backend-api-dev",
-    qa: "backend-api-qa",
-    uat: "backend-api-uat",
-    prod: "backend-api-prod",
-  });
 
   const [promotionPolicy, setPromotionPolicy] = useState({
     buildOnce: true,
@@ -237,25 +236,156 @@ const CDConfiguration = ({
   const [targetThreshold, setTargetThreshold] = useState("70");
   const [cooldownPeriod, setCooldownPeriod] = useState("60");
 
+  useEffect(() => {
+    if (!pipelineId) return;
+    let active = true;
+    api.getPipeline(pipelineId)
+      .then((pipeline) => { if (active) setPipelineDetails(pipeline); })
+      .catch((error: Error) => { if (active) setCdError(error.message || "Unable to load pipeline."); });
+    return () => { active = false; };
+  }, [pipelineId]);
+
+  useEffect(() => {
+    if (!pipelineId) return;
+    let active = true;
+    Promise.all([
+      api.listAzureConnections(),
+      api.listDeploymentStrategies(),
+      api.listDeploymentTargets(pipelineId),
+      api.listCDConfigurations(pipelineId),
+    ]).then(([connections, strategies, targets, configurations]) => {
+      if (!active) return;
+      setAzureConnections(connections.items.filter((item) => item.status === "connected"));
+      setDeploymentStrategies(strategies);
+      const target = targets.find((item) => item.environment === "dev") ?? null;
+      setExistingTarget(target);
+      if (target) {
+        setAzureConnection(target.azure_connection_id);
+        const selectedConnection = connections.items.find((item) => item.id === target.azure_connection_id);
+        if (selectedConnection) {
+          setAuthenticationMethod(selectedConnection.authentication_method === "managed_identity" ? "Managed Identity" : selectedConnection.authentication_method === "workload_identity" ? "Workload Identity / OIDC" : "Local Azure CLI");
+        }
+        setSubscription(target.subscription_id);
+        setResourceGroup(target.resource_group);
+        setAcrResourceId(target.acr_resource_id);
+        setContainerAppsEnvironment(target.container_app_environment_resource_id);
+        setContainerAppBaseName(target.container_app_resource_id);
+        setAzureValidated(true);
+      }
+      if (configurations[0]) {
+        const latest = configurations[0];
+        setSavedVersion(latest.version);
+        setStrategy(latest.strategy_key === "blue_green" ? "Blue/Green" : latest.strategy_key === "canary" ? "Canary" : "Single revision");
+        setReadinessProbePath(latest.health_policy.path);
+        setPromotionPolicy((previous) => ({ ...previous, qaUatApproval: latest.approval_policy.required_before_promotion }));
+      }
+    }).catch((error: Error) => {
+      if (active) setCdError(error.message || "Unable to load deployment configuration.");
+    });
+    return () => { active = false; };
+  }, [pipelineId]);
+
+  useEffect(() => {
+    const selected = azureConnections.find((item) => item.id === azureConnection);
+    if (!selected) return;
+    api.listAzureSubscriptions(selected.id)
+      .then(setAzureSubscriptions)
+      .catch((error: Error) => setCdError(error.message || "Unable to discover Azure subscriptions."));
+  }, [azureConnection, azureConnections]);
+
+  const selectAzureConnection = (value: string) => {
+    setAzureConnection(value);
+    setSubscription("");
+    setAzureValidated(false);
+    const selected = azureConnections.find((item) => item.id === value);
+    setAuthenticationMethod(selected?.authentication_method === "managed_identity" ? "Managed Identity" : selected?.authentication_method === "workload_identity" ? "Workload Identity / OIDC" : selected ? "Local Azure CLI" : "");
+  };
+
+  useEffect(() => {
+    if (!azureConnection || !subscription) return;
+    Promise.all([
+      api.listAzureResources(azureConnection, "resource-groups", subscription),
+      api.listAzureResources(azureConnection, "registries", subscription),
+      api.listAzureResources(azureConnection, "container-app-environments", subscription),
+      api.listAzureResources(azureConnection, "container-apps", subscription),
+    ]).then(([groups, registryItems, environments, apps]) => {
+      setResourceGroups(groups);
+      setRegistries(registryItems);
+      setContainerAppsEnvironments(environments);
+      setContainerApps(apps);
+    }).catch((error: Error) => setCdError(error.message || "Unable to discover Azure deployment resources."));
+  }, [azureConnection, subscription]);
+
   const cdSteps = [
     { number: 1, title: "Deployment", subtitle: "Target", icon: Target },
     { number: 2, title: "Deployment", subtitle: "Strategy", icon: Cloud },
     { number: 3, title: "Cloud", subtitle: "Configuration", icon: Layers },
-    { number: 4, title: "Runtime &", subtitle: "Networking", icon: Cpu },
-    { number: 5, title: "Container", subtitle: "Registry", icon: Database },
-    { number: 6, title: "Environment", subtitle: "Mapping", icon: GitBranch },
-    { number: 7, title: "Promotion", subtitle: "Policy", icon: Shield },
+    { number: 4, title: "Safety", subtitle: "Policy", icon: Shield },
   ] as const;
 
-  const handleCdSaveAndNext = () => {
-    if (cdStep < 7) {
+  const validateCdStep = () => {
+    if (cdStep === 1 && (!cloudProvider || !deploymentTarget || !deploymentMethod || !environmentFlow)) {
+      return "Complete every deployment target field before continuing.";
+    }
+    if (cdStep === 2 && !strategy) return "Select a deployment strategy before continuing.";
+    if (cdStep === 3 && (!azureConnection || !authenticationMethod || !subscription.trim() || !resourceGroup.trim() || !containerAppsEnvironment.trim() || !containerAppBaseName.trim())) {
+      return "Select a validated Azure connection, subscription, resource group, Container Apps environment, and application.";
+    }
+    if (cdStep === 4 && !readinessProbePath.startsWith("/")) {
+      return "The readiness path must be application-relative and start with /.";
+    }
+    return "";
+  };
+
+  const handleCdSaveAndNext = async () => {
+    const error = validateCdStep();
+    setCdError(error);
+    if (error) return;
+    if (cdStep < 4) {
       setCdStep((previousStep) => (previousStep + 1) as CdStep);
       return;
     }
-
-    // CD configuration is complete.
-    // Return to the current project's Pipelines / Project Details page.
-    navigate(`/devops/projects/${projectId}`);
+    if (!pipelineId) {
+      setCdError("A pipeline context is required to save CD configuration.");
+      return;
+    }
+    setCdSaving(true);
+    try {
+      const targetPayload = {
+        azure_connection_id: azureConnection,
+        subscription_id: subscription,
+        resource_group: resourceGroup,
+        acr_resource_id: acrResourceId,
+        container_app_environment_resource_id: containerAppsEnvironment,
+        container_app_resource_id: containerAppBaseName,
+        environment: "dev" as const,
+      };
+      const target = existingTarget
+        ? await api.updateDeploymentTarget(pipelineId, existingTarget.id, targetPayload)
+        : await api.createDeploymentTarget(pipelineId, targetPayload);
+      setExistingTarget(target);
+      const strategyKey = strategy === "Blue/Green" ? "blue_green" : strategy === "Canary" ? "canary" : "single_revision";
+      const definition = deploymentStrategies.find((item) => item.key === strategyKey);
+      const configuration = await api.publishCDConfiguration(pipelineId, {
+        deployment_target_id: target.id,
+        environment: "dev",
+        strategy_key: strategyKey,
+        strategy_version: definition?.version ?? 1,
+        release_digest: null,
+        migration_policy: null,
+        health_policy: { required: true, path: readinessProbePath || "/ready", timeout_seconds: 60 },
+        approval_policy: {
+          required_before_deploy: false,
+          required_before_promotion: promotionPolicy.qaUatApproval || promotionPolicy.uatProdApproval,
+        },
+      });
+      setSavedVersion(configuration.version);
+      navigate(`/devops/projects/${projectId}/pipelines/${pipelineId}/cd`);
+    } catch (error) {
+      setCdError(error instanceof Error ? error.message : "Unable to save CD configuration.");
+    } finally {
+      setCdSaving(false);
+    }
   };
 
   const handleCdBack = () => {
@@ -264,13 +394,21 @@ const CDConfiguration = ({
       return;
     }
 
-    navigate("/devops/projects");
+    navigate(pipelineId
+      ? `/devops/projects/${projectId}/pipelines/${pipelineId}`
+      : `/devops/projects/${projectId ?? ""}`);
+  };
+
+  const handleCdExit = () => {
+    navigate(pipelineId
+      ? `/devops/projects/${projectId}/pipelines/${pipelineId}`
+      : `/devops/projects/${projectId ?? ""}`);
   };
 
   const handleAuthenticationMethodChange = (value: string) => {
     setAuthenticationMethod(value);
     setShowClientSecret(false);
-    setAuthModalOpen(true);
+    setAzureValidated(false);
   };
 
   const closeAuthenticationModal = () => {
@@ -1016,6 +1154,26 @@ const CDConfiguration = ({
     />
   );
 
+  const renderOptionSelect = (
+    value: string,
+    onChange: (value: string) => void,
+    options: { value: string; label: string }[],
+    disabled = false,
+  ) => (
+    <div className="select-field" style={{ position: "relative", opacity: disabled ? 0.65 : 1 }}>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        style={{ width: "100%", height: "100%", border: "none", outline: "none", background: "transparent", color: value ? "#172033" : "#8292a7", font: "inherit", appearance: "none", cursor: disabled ? "not-allowed" : "pointer", paddingRight: 28 }}
+      >
+        <option value="">Select</option>
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <ChevronDown size={17} style={{ position: "absolute", right: 12, pointerEvents: "none" }} />
+    </div>
+  );
+
   const infoBox = (children: ReactNode) => (
     <div
       style={{
@@ -1148,7 +1306,7 @@ const CDConfiguration = ({
       );
     }
 
-    if (strategy === "Zero-Downtime") {
+    if (strategy === "Single revision") {
       return (
         <>
           <div
@@ -1161,7 +1319,7 @@ const CDConfiguration = ({
             }}
           >
             <h3 style={{ margin: 0, color: "#2458c6", fontSize: 16 }}>
-              Zero-Downtime Deployment
+              Single Revision Deployment
             </h3>
             <p style={{ margin: "5px 0 20px", color: "#526781", fontSize: 13 }}>
               A new revision is deployed alongside the current one and traffic moves to the new revision only after successful health validation.
@@ -1191,7 +1349,7 @@ const CDConfiguration = ({
       );
     }
 
-    if (strategy === "Blue-Green") {
+    if (strategy === "Blue/Green") {
       return (
         <>
           <div
@@ -1220,7 +1378,7 @@ const CDConfiguration = ({
               </div>
 
               <div style={{ borderLeft: "1px solid #dce5ef", paddingLeft: 18 }}>
-                <h3 style={{ margin: "0 0 12px", fontSize: 14 }}>Blue-Green Strategy Configuration</h3>
+                <h3 style={{ margin: "0 0 12px", fontSize: 14 }}>Blue/Green Strategy Configuration</h3>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
                   {field("Active Revision", renderSelect(activeRevision, setActiveRevision, ["Blue", "Green"]))}
                   {field("Preview Revision", renderSelect(previewRevision, setPreviewRevision, ["Green", "Blue"]))}
@@ -1344,7 +1502,12 @@ const CDConfiguration = ({
         <button
           type="button"
           className="pipeline-config-nav-item"
-          onClick={() => navigate(`/devops/projects/${projectId ?? ""}/configure?mode=ci`, { state: location.state })}
+          onClick={() => navigate(
+            pipelineId
+              ? `/devops/projects/${projectId ?? ""}/pipelines/${pipelineId}/configure/ci`
+              : `/devops/projects/${projectId ?? ""}/configure?mode=ci`,
+            { state: location.state },
+          )}
         >
           <Settings size={18} />
           <span>CI Configure</span>
@@ -1358,18 +1521,32 @@ const CDConfiguration = ({
           <span>CD Configure</span>
         </button>
 
-        <button type="button" className="pipeline-config-nav-item">
+        <button type="button" className="pipeline-config-nav-item" onClick={() => navigate("/devops/integrations/cloud-providers/azure")}>
           <Clock3 size={18} />
-          <span>Integrations</span>
+          <span>Azure Integrations</span>
         </button>
 
-        <button type="button" className="pipeline-config-nav-item">
+        <button type="button" className="pipeline-config-nav-item" onClick={() => navigate(`${pipelineId ? `/devops/projects/${projectId ?? ""}/pipelines/${pipelineId}/cd` : `/devops/projects/${projectId ?? ""}`}`)}>
           <Clock3 size={18} />
-          <span>Build History</span>
+          <span>Version History</span>
         </button>
       </aside>
 
       <main className="pipeline-config-main">
+        <div className="cd-demo-toolbar">
+          <div>
+            <span className="cd-demo-eyebrow">CD CONFIGURATION</span>
+            <h1>{pipelineDetails?.name ?? "Pipeline deployment configuration"}</h1>
+            <p>Publish a backend-persisted configuration version. Saving never starts a deployment.</p>
+          </div>
+          <button type="button" onClick={handleCdExit}>Back to Pipeline Overview</button>
+        </div>
+
+        <div className="cd-demo-notice" role="status">
+          <Info size={18} />
+          <div><strong>Authorized Azure discovery only.</strong><span>Options come from the connected backend APIs. Deployment, migration, approval, promotion, and pipeline execution actions are not invoked.</span></div>
+        </div>
+
         <div
           className="pipeline-stepper"
           style={{
@@ -1446,12 +1623,12 @@ const CDConfiguration = ({
           <div className="pipeline-summary-top">
             <div className="pipeline-created">
               <CalendarDays size={14} />
-              <span>Created 18 Dec, 2026 • 03:20 PM</span>
+              <span>{pipelineDetails ? `Created ${new Date(pipelineDetails.created_at).toLocaleDateString()}` : "Pipeline context unavailable"}</span>
             </div>
             <span className="pipeline-more">•••</span>
           </div>
           <div className="cd-summary-stack">
-            <h2>Backend</h2>
+            <h2>{pipelineDetails?.name ?? "Backend"}</h2>
             <span className="cd-summary-divider" />
             <span>
               <img className="cd-summary-icon" src={pythonIcon} alt="" aria-hidden="true" />
@@ -1473,7 +1650,7 @@ const CDConfiguration = ({
               OCI Container
             </span>
           </div>
-          <p>Containerized backend application with FastAPI, ready for automated deployment.</p>
+          <p>Versioned DEV delivery configuration backed by the pipeline deployment-target and CD-configuration APIs.</p>
         </section>
 
         {cdStep === 1 && (
@@ -1482,18 +1659,18 @@ const CDConfiguration = ({
               <div className="config-step-number">1</div>
               <div>
                 <h2>Deployment Target</h2>
-                <p>Choose your deployment target, cloud provider and deployment strategy.</p>
+                <p>Review the delivery scope supported by the current backend contract.</p>
               </div>
             </div>
 
-            <div className="component-fields">
-              {field("Cloud Provider", renderSelect(cloudProvider, setCloudProvider, ["Microsoft Azure", "Amazon Web Services", "Google Cloud"]))}
-              {field("Delivery Target", renderSelect(deploymentTarget, setDeploymentTarget, ["Azure Container Apps", "Azure Kubernetes Service", "Kubernetes"]))}
-              {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed", "Container Deployment"]))}
-              {field("Revision Mode", renderSelect(revisionMode, setRevisionMode, ["Single Revision", "Multiple Revision"]))}
-              {field("Traffic Strategy", renderSelect(trafficStrategy, setTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
-              {field("Environment Flow", renderSelect(environmentFlow, setEnvironmentFlow, ["DEV → QA → UAT → PROD", "DEV → QA → PROD", "DEV → UAT → PROD"]))}
+            <div className="cd-supported-scope">
+              {[
+                ["Cloud provider", cloudProvider],
+                ["Delivery target", deploymentTarget],
+                ["Environment", environmentFlow],
+              ].map(([name, value]) => <article key={name}><span>{name}</span><strong>{value}</strong><small>Supported scope</small></article>)}
             </div>
+            <div className="cd-contract-note"><Info size={17} /><span>These values are intentionally fixed by the available backend contract, not disabled by missing pipeline context. Continue to choose a backend-provided strategy and real Azure resources.</span></div>
           </section>
         )}
 
@@ -1508,41 +1685,33 @@ const CDConfiguration = ({
             </div>
 
             <div className="component-fields">
-              {field("Azure Connection", renderSelect(azureConnection, setAzureConnection, ["lit-production", "lit-staging", "lit-development"]))}
+              {field("Azure Connection", renderOptionSelect(azureConnection, selectAzureConnection, azureConnections.map((item) => ({ value: item.id, label: item.name }))))}
               {field(
                 "Authentication Method",
                 renderSelect(
                   authenticationMethod,
                   handleAuthenticationMethodChange,
-                  [
-                    "Service Principal",
-                    "Managed Identity",
-                    "Workload Identity / OIDC",
-                  ]
+                  ["Managed Identity", "Workload Identity / OIDC", "Local Azure CLI"],
+                  true,
                 )
               )}
-              {field("Subscription", renderSelect(subscription, setSubscription, ["LIT-Production", "LIT-Staging"]))}
-              {field("Resource Group", renderSelect(resourceGroup, setResourceGroup, ["rg-platform", "rg-production", "rg-staging"]))}
-              {field("Container Apps Environment", renderSelect(containerAppsEnvironment, setContainerAppsEnvironment, ["cae-platform", "cae-production"]))}
-              {field("Environment Region", renderSelect(environmentRegion, setEnvironmentRegion, ["East US", "West US", "Central US"]))}
-              <div className="component-field full-width">
-                <label>Container App Base Name <span>*</span></label>
-                {renderInput(containerAppBaseName, setContainerAppBaseName)}
-                <small style={{ color: "#71839b", marginTop: 5 }}>Used as base name for environment deployments.</small>
-              </div>
+              {field("Azure Subscription", renderOptionSelect(subscription, (value) => { setSubscription(value); setAzureValidated(false); }, azureSubscriptions.map((item) => ({ value: item.subscription_id ?? item.id, label: item.name })), !azureConnection))}
+              {field("Resource Group", renderOptionSelect(resourceGroup, (value) => { setResourceGroup(value); setAzureValidated(false); }, resourceGroups.map((item) => ({ value: item.name, label: item.name })), !subscription))}
+              {field("Container Apps Environment", renderOptionSelect(containerAppsEnvironment, (value) => { setContainerAppsEnvironment(value); setAzureValidated(false); }, containerAppsEnvironments.filter((item) => !resourceGroup || item.resource_group?.toLowerCase() === resourceGroup.toLowerCase()).map((item) => ({ value: item.id, label: item.name })), !resourceGroup))}
+              {field("Container App", renderOptionSelect(containerAppBaseName, (value) => { setContainerAppBaseName(value); setAzureValidated(false); }, containerApps.filter((item) => !resourceGroup || item.resource_group?.toLowerCase() === resourceGroup.toLowerCase()).map((item) => ({ value: item.id, label: item.name })), !containerAppsEnvironment))}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 14 }}>
               <div>
-                <button type="button" className="validate-button" onClick={() => setAzureValidated(true)} style={{ opacity: 1 }}>
-                  Validate Azure Connection
+                <button type="button" className="validate-button" onClick={() => setAzureValidated(Boolean(azureConnection && authenticationMethod && subscription && resourceGroup && containerAppsEnvironment && containerAppBaseName))} style={{ opacity: 1 }}>
+                  Confirm discovered resources
                 </button>
-                <div style={{ marginTop: 7, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>
-                  ✓ {azureValidated ? "Connected to Microsoft Azure" : "Connection not validated"}
+                <div style={{ marginTop: 7, color: azureValidated ? "#11a76a" : "#71839b", fontSize: 12, fontWeight: 600 }}>
+                  {azureValidated ? "Discovered resources selected — backend validation occurs on save" : "Select all required discovered resources"}
                 </div>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end" }}>
-                {infoBox("Container Apps target is ready for configuration.")}
+                {infoBox("Credentials remain in the organization-scoped Azure connection. Saving performs read-only ownership and resource relationship validation.")}
               </div>
             </div>
           </section>
@@ -1553,25 +1722,20 @@ const CDConfiguration = ({
             <div className="config-card-heading">
               <div className="config-step-number">4</div>
               <div>
-                <h2>Runtime &amp; Networking</h2>
-                <p>Configure identity, networking and runtime settings for your container app.</p>
+                <h2>Safety Policy</h2>
+                <p>Save only policy fields supported by the current CD configuration contract.</p>
               </div>
             </div>
             <div className="component-fields">
-              {field("Managed Identity", renderSelect(managedIdentity, setManagedIdentity, ["backend-containerapp-mi", "platform-managed-mi"]))}
-              {field("Ingress", renderSelect(ingress, setIngress, ["Enabled", "Disabled"]))}
-              {field("Target Port", renderInput(targetPort, setTargetPort))}
-              {field("Min Replicas", renderInput(minReplicas, setMinReplicas))}
-              {field("Max Replicas", renderInput(maxReplicas, setMaxReplicas))}
-              {field("Traffic Strategy", renderSelect(runtimeTrafficStrategy, setRuntimeTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
-              {field("Liveness Probe Path", renderInput(livenessProbePath, setLivenessProbePath))}
               {field("Readiness Probe Path", renderInput(readinessProbePath, setReadinessProbePath))}
-              {field("Probe Timeout (seconds)", renderInput(probeTimeout, setProbeTimeout))}
+              {field("Database Migration", renderSelect("Disabled", () => undefined, ["Disabled"], true), false)}
+              {field("Deployment Execution", renderSelect("Unavailable", () => undefined, ["Unavailable"], true), false)}
             </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-              <button type="button" className="validate-button" onClick={() => setAzureValidated(true)}>Validate Azure Connection</button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 15 }}>
+              <Toggle checked={promotionPolicy.qaUatApproval} onChange={(value) => setPromotionPolicy((previous) => ({ ...previous, qaUatApproval: value }))} />
+              <span style={{ fontSize: 12 }}>Require approval before promotion</span>
             </div>
-            <div style={{ marginTop: 7, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>✓ Connected to Microsoft Azure</div>
+            <div style={{ marginTop: 12 }}>{infoBox("The backend stores the approval requirement, but approval and promotion actions remain unavailable until dedicated contracts are connected.")}</div>
           </section>
         )}
 
@@ -1585,19 +1749,19 @@ const CDConfiguration = ({
               </div>
             </div>
             <div className="component-fields">
+              {field("Azure Container Registry", renderOptionSelect(acrResourceId, (value) => { setAcrResourceId(value); setRegistryValidated(false); }, registries.filter((item) => !resourceGroup || item.resource_group?.toLowerCase() === resourceGroup.toLowerCase()).map((item) => ({ value: item.id, label: item.name })), !resourceGroup))}
               {field("Managed Identity", renderSelect(registryIdentity, setRegistryIdentity, ["backend-containerapp-mi", "platform-managed-mi"]))}
               {field("Ingress", renderSelect(registryIngress, setRegistryIngress, ["Enabled", "Disabled"]))}
               {field("Target Port", renderInput(registryTargetPort, setRegistryTargetPort))}
-              <div className="component-field" />
               {field("Min Replicas", renderInput(registryMinReplicas, setRegistryMinReplicas))}
               {field("Traffic Strategy", renderSelect(registryTrafficStrategy, setRegistryTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"]))}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 22, marginTop: 15, flexWrap: "wrap" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Toggle checked={ciPushAccess} onChange={setCiPushAccess} /><span style={{ fontSize: 12 }}>CI Push Access</span></div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Toggle checked={containerPullAccess} onChange={setContainerPullAccess} /><span style={{ fontSize: 12 }}>Container App Pull Access</span></div>
-              <button type="button" className="validate-button" onClick={() => setRegistryValidated(true)} style={{ marginLeft: "auto" }}>Validate Registry</button>
+              <button type="button" className="validate-button" onClick={() => setRegistryValidated(Boolean(acrResourceId && registryIdentity && (ciPushAccess || containerPullAccess)))} style={{ marginLeft: "auto" }}>Confirm registry selection</button>
             </div>
-            {registryValidated && <div style={{ marginTop: 8, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>✓ Registry connection validated successfully.</div>}
+            {registryValidated && <div style={{ marginTop: 8, color: "#11a76a", fontSize: 12, fontWeight: 600 }}>Discovered registry selected — backend validation occurs on save.</div>}
           </section>
         )}
 
@@ -1607,14 +1771,18 @@ const CDConfiguration = ({
               <div className="config-step-number">6</div>
               <div>
                 <h2>Environment Mapping</h2>
-                <p>Map your container app names for each environment.</p>
+                <p>Review the real DEV target. Additional environments remain unavailable until their backend workflows exist.</p>
               </div>
             </div>
             <div className="component-fields" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-              {field("DEV", renderInput(environmentMapping.dev, (value) => setEnvironmentMapping((previous) => ({ ...previous, dev: value }))))}
-              {field("QA", renderInput(environmentMapping.qa, (value) => setEnvironmentMapping((previous) => ({ ...previous, qa: value }))))}
-              {field("UAT", renderInput(environmentMapping.uat, (value) => setEnvironmentMapping((previous) => ({ ...previous, uat: value }))))}
-              {field("PROD", renderInput(environmentMapping.prod, (value) => setEnvironmentMapping((previous) => ({ ...previous, prod: value }))))}
+              {field("DEV", renderOptionSelect(containerAppBaseName, setContainerAppBaseName, containerApps.map((item) => ({ value: item.id, label: item.name })), true))}
+              {field("QA", renderSelect("", () => undefined, [], true), false)}
+              {field("UAT", renderSelect("", () => undefined, [], true), false)}
+              {field("PROD", renderSelect("", () => undefined, [], true), false)}
+            </div>
+            <div className="cd-qaops-note">
+              <TestTube2 size={18} />
+              <div><strong>QAOps integration — future / pending</strong><span>QA environment handoff is represented in the promotion flow, but no QAOps service is connected or invoked.</span></div>
             </div>
           </section>
         )}
@@ -1646,6 +1814,16 @@ const CDConfiguration = ({
                 </div>
               ))}
             </div>
+            <div className="cd-review-grid">
+              <article><span>Target</span><strong>{cloudProvider}</strong><small>{deploymentTarget}</small></article>
+              <article><span>Strategy</span><strong>{strategy || "Not selected"}</strong><small>{revisionMode} / {trafficStrategy}</small></article>
+              <article><span>Azure references</span><strong>{subscription || "Not supplied"}</strong><small>{resourceGroup || "No resource group"}</small></article>
+              <article><span>Delivery flow</span><strong>DEV → QA → UAT → PROD</strong><small>QAOps future / pending</small></article>
+            </div>
+            <div className="cd-immutable-policy">
+              <Shield size={20} />
+              <div><strong>Immutable promotion contract</strong><span>One image is built, identified by digest, and promoted through approved environments. Saving creates a versioned configuration only; it never starts deployment.</span></div>
+            </div>
           </section>
         )}
 
@@ -1660,8 +1838,8 @@ const CDConfiguration = ({
             </div>
 
             <div className="component-fields">
-              {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed", "Container Deployment"]))}
-              {field("Deployment Strategy", renderSelect(strategy, (value) => setStrategy(value as Strategy), ["", "Zero-Downtime", "Blue-Green", "Canary", "A/B Traffic Split"]))}
+              {field("Deployment Method", renderSelect(deploymentMethod, setDeploymentMethod, ["Native / Managed"], true))}
+              {field("Deployment Strategy", renderSelect(strategy, (value) => setStrategy(value as Strategy), ["", ...deploymentStrategies.map((item) => item.display_name)]))}
               {field("Revision Mode", renderSelect(strategyRevisionMode, setStrategyRevisionMode, ["Single Revision", "Multiple Revision"], !strategy))}
               {field("Traffic Strategy", renderSelect(strategyTrafficStrategy, setStrategyTrafficStrategy, ["Latest Revision", "Revision Cutover", "Weighted Traffic"], !strategy))}
             </div>
@@ -1670,12 +1848,13 @@ const CDConfiguration = ({
           </section>
         )}
 
+        {cdError && <div className="cd-validation-error" role="alert">{cdError}</div>}
         <div className="pipeline-config-actions">
           <button type="button" className="pipeline-cancel-button" onClick={handleCdBack}>
-            {cdStep === 1 ? "Cancel" : "Back"}
+            {cdStep === 1 ? "Back to overview" : "Previous"}
           </button>
-          <button type="button" className="pipeline-save-button" onClick={handleCdSaveAndNext}>
-            <span>{cdStep === 7 ? "Save and Continue" : "Save and Next"}</span>
+          <button type="button" className="pipeline-save-button" onClick={handleCdSaveAndNext} disabled={cdSaving}>
+            <span>{cdSaving ? "Saving…" : cdStep === 4 ? `Publish configuration${savedVersion ? ` · current v${savedVersion}` : ""}` : "Continue"}</span>
             <ArrowRight size={17} />
           </button>
         </div>
@@ -1689,12 +1868,13 @@ const CDConfiguration = ({
 const PipelineConfiguration = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { projectId } = useParams();
+  const { projectId, pipelineId: routePipelineId } = useParams();
   const [searchParams] = useSearchParams();
-  const pipelineId = (location.state as { pipelineId?: string } | null)?.pipelineId;
+  const pipelineId = routePipelineId ?? (location.state as { pipelineId?: string } | null)?.pipelineId;
 
-  const configurationMode =
-    searchParams.get("mode") || "ci";
+  const configurationMode = location.pathname.endsWith("/configure/cd")
+    ? "cd"
+    : searchParams.get("mode") || "ci";
   const isCdFlowEnabled = true;
 
   const [currentStep, setCurrentStep] =
@@ -2042,8 +2222,9 @@ const PipelineConfiguration = () => {
     }
   };
 
-  if (configurationMode === "cd" && isCdFlowEnabled) {
-    return <CDConfiguration projectId={projectId} />;
+  if (configurationMode === "cd") {
+    if (isCdFlowEnabled) return <CDConfiguration projectId={projectId} pipelineId={pipelineId} />;
+    return <ComingSoon title="CD Configuration" description="The existing CD prototype is not backend-persisted. Azure validation, deployment environments and secrets are not presented as configured." />;
   }
 
   return (
@@ -2062,21 +2243,14 @@ const PipelineConfiguration = () => {
           <span>CI Configure</span>
         </button>
 
-        {isCdFlowEnabled && (
-          <button
-            type="button"
-            className="pipeline-config-nav-item"
-            onClick={() =>
-              navigate(
-                `/devops/projects/${projectId ?? ""}/configure?mode=cd`,
-                { state: location.state }
-              )
-            }
-          >
-            <Settings size={18} />
-            <span>CD Configure</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="pipeline-config-nav-item"
+          onClick={() => navigate(pipelineId ? `/devops/projects/${projectId ?? ""}/pipelines/${pipelineId}/configure/cd` : `/devops/projects/${projectId ?? ""}/configure?mode=cd`, { state: location.state })}
+        >
+          <Settings size={18} />
+          <span>CD Configure</span>
+        </button>
 
         <button
           type="button"

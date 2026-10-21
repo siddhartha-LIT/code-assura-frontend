@@ -31,15 +31,15 @@ interface ProjectColumn {
 const defaultColumns: ProjectColumn[] = [
   {
     id: "failed",
-    title: "Failed",
+    title: "Project status: Failed",
   },
   {
     id: "success",
-    title: "Success",
+    title: "Project status: Success",
   },
   {
     id: "configure",
-    title: "Configure pipelines",
+    title: "Pipeline setup needed",
   },
 ];
 
@@ -217,31 +217,20 @@ const Projects = () => {
         {project.pipelines.length === 0 ? (
           <div className="project-pipelines-empty"><span>No pipelines configured</span></div>
         ) : project.pipelines.map((pipeline) => (
-          <div className="pipeline-row" key={pipeline.id}>
+          <button className="pipeline-row" type="button" key={pipeline.id} onClick={(event) => { event.stopPropagation(); navigate(`/devops/projects/${project.id}/pipelines/${pipeline.id}`); }}>
             <div><Settings size={14} /><span>{pipeline.name}</span></div>
             <span className={pipeline.current_config_version_id ? "status-success" : "status-failed"}>
-              {pipeline.current_config_version_id ? "Configured" : "Needs setup"}
+              {pipeline.current_config_version_id ? "CI configured" : "CI setup needed"}
             </span>
-            <Eye size={14} />
-          </div>
+            <Eye size={14} aria-hidden="true" />
+          </button>
         ))}
 
-        <button
-          type="button"
-          className="create-pipeline-button"
-          onClick={(event) =>
-            handleCreatePipeline(
-              project.id,
-              event
-            )
-          }
-        >
-          <Plus size={15} />
-
-          <span>
-            Create pipeline
-          </span>
-        </button>
+        <div className="project-card-actions">
+          <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/devops/projects/${project.id}`); }}>View Project</button>
+          <button type="button" onClick={(event) => { event.stopPropagation(); navigate(`/devops/projects/${project.id}#pipelines`); }}>View Pipelines</button>
+          <button type="button" className="primary" onClick={(event) => handleCreatePipeline(project.id, event)}><Plus size={13} /> Create Pipeline</button>
+        </div>
       </div>
     );
   };

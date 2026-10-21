@@ -1,0 +1,7 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="16" height="16" rx="8" fill="#3B82F6"/>
+  <g clip-path="url(#running-step-clip)">
+    <path d="M4.25 8C4.25 7.00544 4.64509 6.05161 5.34835 5.34835C6.05161 4.64509 7.00544 4.25 8 4.25C9.04835 4.25394 10.0546 4.66301 10.8083 5.39167L11.75 6.33333M9.66667 6.33333H11.75V4.25M11.75 8C11.75 8.99456 11.3549 9.94839 10.6516 10.6516C9.94839 11.3549 8.99456 11.75 8 11.75C6.95165 11.7461 5.9454 11.337 5.19167 10.6083L4.25 9.66667M4.25 11.75V9.66667H6.33333" stroke="white" stroke-linecap="round"/>
+  </g>
+  <defs><clipPath id="running-step-clip"><rect width="10" height="10" fill="white" transform="translate(3 3)"/></clipPath></defs>
+</svg>

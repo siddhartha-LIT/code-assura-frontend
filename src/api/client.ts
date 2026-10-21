@@ -1,6 +1,22 @@
 import type * as T from "./types";
 
 const V1 = "/api/v1";
+export const AUTHORIZATION_EVENT = "orvion:authorization";
+
+function cookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const item = document.cookie
+    .split(";")
+    .map((value) => value.trim())
+    .find((value) => value.startsWith(`${name}=`));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : null;
+}
+
+function notifyAuthorization(status: number) {
+  if ((status === 401 || status === 403) && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTHORIZATION_EVENT, { detail: { status } }));
+  }
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -32,10 +48,17 @@ export class ApiError extends Error {
 async function request<R>(method: string, path: string, body?: unknown): Promise<R> {
   let response: Response;
   try {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+      const csrfToken = cookie("orvion_csrf");
+      if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    }
     response = await fetch(path, {
       method,
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: "include",
     });
   } catch {
     throw new Error("Unable to reach the backend. Check that it is running and try again.");
@@ -43,6 +66,7 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
 
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
+    notifyAuthorization(response.status);
     throw new ApiError(response.status, data as T.ApiErrorBody | null);
   }
   return data as R;
@@ -51,12 +75,13 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
 async function requestText(path: string): Promise<string> {
   let response: Response;
   try {
-    response = await fetch(path);
+    response = await fetch(path, { credentials: "include" });
   } catch {
     throw new Error("Unable to reach the backend. Check that it is running and try again.");
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null) as T.ApiErrorBody | null;
+    notifyAuthorization(response.status);
     throw new ApiError(response.status, body);
   }
   return response.text();
@@ -66,6 +91,59 @@ const page = (offset = 0, limit = 25) => `?offset=${offset}&limit=${limit}`;
 
 export const api = {
   health: () => request<{ status: string; service: string }>("GET", "/health"),
+  authStatus: () => request<T.AuthStatus>("GET", "/auth/status"),
+  authSession: () => request<T.AuthSession>("GET", "/auth/session/me"),
+  logout: async (csrfToken: string) => {
+    const response = await fetch("/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      redirect: "follow",
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+    if (!response.ok) {
+      notifyAuthorization(response.status);
+      throw new ApiError(response.status, await response.json().catch(() => null));
+    }
+  },
+
+  listAzureConnections: (offset = 0, limit = 100) =>
+    request<T.Page<T.AzureConnection>>("GET", `${V1}/azure/connections${page(offset, limit)}`),
+  getAzureConnection: (id: T.UUID) =>
+    request<T.AzureConnection>("GET", `${V1}/azure/connections/${encodeURIComponent(id)}`),
+  createAzureConnection: (body: T.AzureConnectionWrite) =>
+    request<T.AzureConnection>("POST", `${V1}/azure/connections`, body),
+  updateAzureConnection: (id: T.UUID, body: T.AzureConnectionWrite) =>
+    request<T.AzureConnection>("PUT", `${V1}/azure/connections/${encodeURIComponent(id)}`, body),
+  deleteAzureConnection: (id: T.UUID) =>
+    request<null>("DELETE", `${V1}/azure/connections/${encodeURIComponent(id)}`),
+  validateAzureConnection: (id: T.UUID) =>
+    request<T.AzureValidation>("POST", `${V1}/azure/connections/${encodeURIComponent(id)}/validate`),
+  listAzureSubscriptions: (id: T.UUID) =>
+    request<T.AzureResource[]>("GET", `${V1}/azure/connections/${encodeURIComponent(id)}/subscriptions`),
+  listAzureResources: (
+    id: T.UUID,
+    resource: "resource-groups" | "registries" | "container-apps" | "container-app-environments",
+    subscriptionId: string,
+  ) => request<T.AzureResource[]>(
+    "GET",
+    `${V1}/azure/connections/${encodeURIComponent(id)}/${resource}?subscription_id=${encodeURIComponent(subscriptionId)}`,
+  ),
+  getAzureRunnerBinding: () =>
+    request<T.AzureRunnerBinding>("GET", `${V1}/azure/runner-binding`),
+  getAzureRunnerReadiness: () =>
+    request<T.AzureRunnerReadiness>("GET", `${V1}/azure/runner-binding/readiness`),
+  listDeploymentStrategies: () =>
+    request<T.DeploymentStrategy[]>("GET", `${V1}/deployment-strategies`),
+  listDeploymentTargets: (pipelineId: T.UUID) =>
+    request<T.DeploymentTarget[]>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/deployment-targets`),
+  createDeploymentTarget: (pipelineId: T.UUID, body: T.DeploymentTargetWrite) =>
+    request<T.DeploymentTarget>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/deployment-targets`, body),
+  updateDeploymentTarget: (pipelineId: T.UUID, targetId: T.UUID, body: T.DeploymentTargetWrite) =>
+    request<T.DeploymentTarget>("PUT", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/deployment-targets/${encodeURIComponent(targetId)}`, body),
+  listCDConfigurations: (pipelineId: T.UUID) =>
+    request<T.CDConfiguration[]>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/cd-configurations`),
+  publishCDConfiguration: (pipelineId: T.UUID, body: T.CDConfigurationWrite) =>
+    request<T.CDConfiguration>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/cd-configurations`, body),
 
   listProjects: (offset = 0, limit = 25) =>
     request<T.Page<T.Project>>("GET", `${V1}/projects${page(offset, limit)}`),
@@ -146,6 +224,8 @@ export const api = {
     request<T.StepRun>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}/steps/${encodeURIComponent(stepId)}`),
   listRunArtifacts: (runId: T.UUID, offset = 0, limit = 100) =>
     request<T.Page<T.RunArtifact>>("GET", `${V1}/runs/${encodeURIComponent(runId)}/artifacts${page(offset, limit)}`),
+  listRunReleases: (runId: T.UUID) =>
+    request<T.Release[]>("GET", `${V1}/runs/${encodeURIComponent(runId)}/releases`),
   getRunArtifactContent: (runId: T.UUID, artifactId: T.UUID) =>
     requestText(`${V1}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/content`),
   getRunArtifactDownloadUrl: (runId: T.UUID, artifactId: T.UUID) =>

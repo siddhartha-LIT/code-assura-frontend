@@ -1,3 +1,29 @@
+:root {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-synthesis: none;
+  --font-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --text-page-title: 1.75rem;
+  --text-section-title: 1.25rem;
+  --text-card-title: 1rem;
+  --text-body: 0.9375rem;
+  --text-secondary: 0.875rem;
+  --text-caption: 0.8125rem;
+  --text-nav: 0.875rem;
+  --text-overline: 0.75rem;
+  --text-micro: 0.6875rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-tight: 1.25;
+  --leading-body: 1.5;
+  --tracking-title: -0.026em;
+  --orvion-blue: #2864e8;
+  --orvion-ink: #172033;
+  --orvion-muted: #64748b;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -13,4 +39,75 @@ body,
 
 body {
   margin: 0;
+  color: var(--orvion-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+button, input, select, textarea, table { font-family: inherit; }
+button, input, select, textarea { font-size: var(--text-secondary); }
+h1, h2, h3, h4, p { overflow-wrap: anywhere; }
+h1 { font-size: var(--text-page-title); line-height: var(--leading-tight); letter-spacing: var(--tracking-title); }
+h2 { font-size: var(--text-section-title); line-height: 1.3; letter-spacing: -0.01em; }
+h3 { font-size: var(--text-card-title); line-height: 1.35; }
+code, pre, kbd, samp { font-family: var(--font-mono); }
+
+/* Shared enterprise typography for the newest product workspaces. */
+:where(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page) {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page) h1 {
+  font-size: var(--text-page-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-title);
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page) h2 {
+  font-size: var(--text-section-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page) h3 {
+  font-size: var(--text-card-title);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page)
+  :where(button, input, select, textarea) {
+  font-family: var(--font-sans);
+  font-size: var(--text-secondary) !important;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page)
+  :where(th, td) {
+  font-family: var(--font-sans);
+  font-size: var(--text-caption) !important;
+  line-height: 1.4;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page)
+  :where(p, label, time, small) {
+  font-size: var(--text-caption) !important;
+  line-height: 1.45;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page)
+  :where(strong, b) {
+  font-size: var(--text-secondary) !important;
+}
+
+body :is(.command-center, .security-command-page, .pipeline-overview-page, .run-history-page)
+  :where(code, pre, kbd, samp) {
+  font-family: var(--font-mono);
 }
