@@ -1240,6 +1240,10 @@
   border-color: #54a6ff;
 }
 
+.repository-url-rejected {
+  border-color: #ef6b75;
+}
+
 .validate-button-validating {
   background: #ffffff;
   color: #53627a;
@@ -1291,6 +1295,26 @@
   stroke-width: 1.8;
 }
 
+.validate-button-rejected {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 101px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #e05260;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fff8f8 0%, #ffedef 100%);
+  color: #a52b38;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.validate-button-rejected svg {
+  color: #d84050;
+}
+
 .validate-button:disabled {
   cursor: not-allowed;
 }
@@ -1318,6 +1342,20 @@
 }
 
 .repository-validation-success svg {
+  flex-shrink: 0;
+}
+
+.repository-validation-rejected {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 8px;
+  color: #c93645;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.repository-validation-rejected svg {
   flex-shrink: 0;
 }
 

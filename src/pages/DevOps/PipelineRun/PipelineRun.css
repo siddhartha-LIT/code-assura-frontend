@@ -136,15 +136,15 @@
 
 .pipeline-run-status-row .pipeline-run-status-badge.failed,
 .pipeline-run-logs-status .pipeline-run-status-badge.failed {
-  color: #ef3f3f;
-  border-color: #ef3f3f;
+  color: #EF4444;
+  border-color: #EF4444;
   background: rgba(239, 63, 63, 0.1);
   animation: none;
 }
 
 .pipeline-run-status-row .pipeline-run-status-badge.failed .pipeline-run-status-dot,
 .pipeline-run-logs-status .pipeline-run-status-badge.failed .pipeline-run-status-dot {
-  background: #ef3f3f;
+  background: #EF4444;
 }
 
 .pipeline-run-status-row .pipeline-run-status-badge.passed,
@@ -194,7 +194,7 @@
   border-color: #f0cf9a;
   background: #fff8e8;
   color: #9a5b00;
-  animation: none;
+  animation: pipeline-running-blink 1.2s ease-in-out infinite;
 }
 
 .pipeline-run-status-badge.cancelled .pipeline-run-status-dot {
@@ -781,7 +781,7 @@
 }
 
 .pipeline-stage-failed .pipeline-stage-name svg {
-  color: #ef3f3f;
+  color: #EF4444;
 }
 
 .pipeline-stage-count {
@@ -867,7 +867,7 @@
 
   background: #fff3f3;
 
-  color: #ef3f3f;
+  color: #EF4444;
 }
 
 .status-small-dot {
@@ -890,7 +890,7 @@
 }
 
 .pipeline-stage-status.failed .status-small-dot {
-  background: #ef3f3f;
+  background: #EF4444;
 }
 
 .pipeline-stage-duration {
@@ -1039,7 +1039,7 @@
 }
 
 .pipeline-step-name-failed {
-  color: #ef3f3f;
+  color: #EF4444;
 
   font-weight: 500;
 }
@@ -1507,7 +1507,7 @@
 }
 
 .stage-details-main-icon.failed {
-  color: #ef3f3f;
+  color: #EF4444;
   background: #fff0f0;
 }
 
@@ -1580,7 +1580,7 @@
 .stage-details-status.failed {
   border-color: #ff4b4b;
   background: #fff3f3;
-  color: #ef3f3f;
+  color: #EF4444;
 }
 
 .stage-details-status.pending {
@@ -1627,7 +1627,7 @@
 }
 
 .stage-details-step-failed {
-  color: #ef3f3f;
+  color: #EF4444;
   font-weight: 600;
 }
 
@@ -2301,8 +2301,11 @@
   display: flex;
   flex-direction: column;
 
-  width: 285px;
-  min-width: 285px;
+  --pipeline-group-card-width: 225px;
+  --pipeline-group-connector-width: 60px;
+
+  width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
+  min-width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
   height: auto;
   flex-shrink: 0;
 }
@@ -2315,7 +2318,7 @@
 .pipeline-run-group-card {
   position: relative;
 
-  width: 225px;
+  width: var(--pipeline-group-card-width);
   height: 195px;
 
   box-sizing: border-box;
@@ -2506,7 +2509,7 @@
 .pipeline-run-group-status.failed {
   border-color: #ff4b4b;
   background: #fff3f3;
-  color: #ef3f3f;
+  color: #EF4444;
 }
 
 .pipeline-run-group-status.passed .status-small-dot {
@@ -2522,7 +2525,7 @@
 }
 
 .pipeline-run-group-status.failed .status-small-dot {
-  background: #ef3f3f;
+  background: #EF4444;
 }
 
 .pipeline-run-group-duration {
@@ -2636,7 +2639,7 @@
 
   border-radius: 50%;
 
-  background: #ef3f3f;
+  background: #EF4444;
   color: #ffffff;
 }
 
@@ -2746,9 +2749,9 @@
   position: absolute;
 
   top: 0;
-  left: 225px;
+  left: var(--pipeline-group-card-width);
 
-  width: 60px;
+  width: var(--pipeline-group-connector-width);
   height: 195px;
 
   pointer-events: none;
@@ -2764,7 +2767,7 @@
   top: 91px;
   left: 0;
 
-  width: 51px;
+  width: 100%;
   height: 1.5px;
 
   background: #9aaabd;
@@ -2825,13 +2828,16 @@
 }
 
 .pipeline-run-group-wrapper {
-  width: 216px;
-  min-width: 216px;
+  --pipeline-group-card-width: 184px;
+  --pipeline-group-connector-width: 32px;
+
+  width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
+  min-width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
   height: auto;
 }
 
 .pipeline-run-group-card {
-  width: 184px;
+  width: var(--pipeline-group-card-width);
   height: auto;
   min-height: 0;
   border-radius: 6px;
@@ -2877,7 +2883,7 @@
 }
 
 .pipeline-run-group-status-circle .pipeline-heart-failed {
-  color: #ef3f3f;
+  color: #EF4444;
 }
 
 .pipeline-run-group-status-circle .pipeline-heart-running {
@@ -3010,15 +3016,15 @@
 
 .pipeline-group-flow-arrow {
   top: 0;
-  left: 184px;
-  width: 32px;
+  left: var(--pipeline-group-card-width);
+  width: var(--pipeline-group-connector-width);
   height: 150px;
 }
 
 .pipeline-group-flow-arrow::before {
   top: 74px;
   left: 0;
-  width: 25px;
+  width: 100%;
   height: 1px;
 }
 
@@ -3381,13 +3387,16 @@
 }
 
 .pipeline-run-group-wrapper {
-  width: 285px;
-  min-width: 285px;
+  --pipeline-group-card-width: 225px;
+  --pipeline-group-connector-width: 60px;
+
+  width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
+  min-width: calc(var(--pipeline-group-card-width) + var(--pipeline-group-connector-width));
   height: auto;
 }
 
 .pipeline-run-group-card {
-  width: 225px;
+  width: var(--pipeline-group-card-width);
   height: auto;
   min-height: 195px;
   border-radius: 7px;
@@ -3514,8 +3523,8 @@
 
 .pipeline-group-flow-arrow {
   top: 0;
-  left: 225px;
-  width: 60px;
+  left: var(--pipeline-group-card-width);
+  width: var(--pipeline-group-connector-width);
   height: 195px;
   transform: none;
 }
@@ -3523,7 +3532,7 @@
 .pipeline-group-flow-arrow::before {
   top: 91px;
   left: 0;
-  width: 51px;
+  width: 100%;
   height: 1.5px;
 }
 

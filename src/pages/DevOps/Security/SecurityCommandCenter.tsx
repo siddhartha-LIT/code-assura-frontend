@@ -1,21 +1,22 @@
 import {
-  Activity, AlertTriangle, ArrowDown, ArrowRight, BarChart3, CheckCircle2,
+  Activity, AlertTriangle, ArrowRight, BarChart3, CheckCircle2,
   ChevronLeft, ChevronRight, ClipboardCheck, Clock3,
   FileCheck2, Filter, History, Info, ListFilter, LockKeyhole,
   RefreshCw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles,
   Target, TriangleAlert, X, XCircle,
 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../../../api/client";
+import type { Project } from "../../../api/types";
 
-import { securityDataProvider } from "./securityProvider";
+import { mapSecurityFinding, securityDataProvider } from "./securityProvider";
 import type {
   FindingStatus, SecurityFinding, SecurityScanner, SecuritySeverity, SecuritySnapshot,
 } from "./securityTypes";
 import "./SecurityCommandCenter.css";
 
 type SecurityPage = "overview" | "findings" | "analytics" | "policies" | "remediation" | "compliance" | "audit";
-type FindingSort = "severity" | "newest" | "project";
 
 const PAGE_SIZE = 7;
 const severityOrder: Record<SecuritySeverity, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3, UNKNOWN: 4 };
@@ -32,22 +33,24 @@ const routeMap: Record<SecurityPage, string> = {
   audit: "/devops/security/audit",
 };
 const pageTitles: Record<SecurityPage, [string, string]> = {
-  overview: ["Security Command Center", "Prioritized security posture across a synthetic sprint environment."],
-  findings: ["Security Findings", "Explore normalized, sanitized demo findings across supported scanners."],
-  analytics: ["Vulnerability Analytics", "Understand synthetic severity, scanner, project and execution patterns."],
+  overview: ["Security Command Center", "Prioritized security posture from authorized pipeline scanner results."],
+  findings: ["Security Findings", "Explore normalized findings across supported scanners."],
+  analytics: ["Vulnerability Analytics", "Understand severity, scanner, project and execution patterns."],
   policies: ["Policies & Gates", "Read-only representation of the pipeline security policy concepts."],
-  remediation: ["Risk Remediation", "Prioritize demo findings and review recommended engineering actions."],
-  compliance: ["Compliance Evidence", "A demo evidence inventory—not a certification or attestation."],
-  audit: ["Security Audit History", "A local timeline of synthetic scanner, gate and review activity."],
+  remediation: ["Risk Remediation", "Prioritize findings and review recommended engineering actions."],
+  compliance: ["Compliance Evidence", "Pipeline evidence inventory—not a certification or attestation."],
+  audit: ["Security Audit History", "Scanner and gate activity from authorized pipeline executions."],
 };
 
 const SecurityCommandCenter = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [snapshot, setSnapshot] = useState<SecuritySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [projectContext, setProjectContext] = useState("ALL");
+  const projectContext = searchParams.get("project") ?? "ALL";
+  const [availableProjects, setAvailableProjects] = useState<Project[]>([]);
   const [selectedFinding, setSelectedFinding] = useState<SecurityFinding | null>(null);
 
   const page = useMemo<SecurityPage>(() => {
@@ -61,9 +64,13 @@ const SecurityCommandCenter = () => {
     setLoading(true);
     setError("");
     try {
-      setSnapshot(await securityDataProvider.loadSnapshot());
+      const [security, projectPage] = await Promise.all([
+        securityDataProvider.loadSnapshot(projectContext === "ALL" ? undefined : projectContext), api.listProjects(0, 100),
+      ]);
+      setSnapshot(security);
+      setAvailableProjects([...projectPage.items].sort((a, b) => a.name.localeCompare(b.name)));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load the demo security dataset.");
+      setError(loadError instanceof Error ? loadError.message : "Unable to load security data.");
     } finally {
       setLoading(false);
     }
@@ -71,50 +78,54 @@ const SecurityCommandCenter = () => {
 
   useEffect(() => {
     let active = true;
-    securityDataProvider.loadSnapshot()
-      .then((result) => { if (active) setSnapshot(result); })
-      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load the demo security dataset."); })
+    let timer = 0;
+    const refresh = () => Promise.all([securityDataProvider.loadSnapshot(projectContext === "ALL" ? undefined : projectContext), api.listProjects(0, 100)])
+      .then(([result, projectPage]) => { if (active) { setSnapshot(result); setAvailableProjects([...projectPage.items].sort((a, b) => a.name.localeCompare(b.name))); setError(""); timer = window.setTimeout(() => void refresh(), result.activeRuns > 0 ? 10_000 : 60_000); } })
+      .catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load security data."); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    void refresh();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [projectContext]);
 
-  if (loading && !snapshot) return <SecurityState icon={<RefreshCw className="security-spin" />} title="Preparing demo command center" copy="Loading synthetic, non-sensitive security data." />;
-  if (error || !snapshot) return <SecurityState icon={<TriangleAlert />} title="Demo dataset unavailable" copy={error || "The local provider returned no data."} action={<button type="button" onClick={() => void load()}>Try again</button>} />;
+  if (loading && !snapshot) return <SecurityState icon={<RefreshCw className="security-spin" />} title="Loading Security Command Center" copy="Loading authorized pipeline security data." />;
+  if (error || !snapshot) return <SecurityState icon={<TriangleAlert />} title="Security data unavailable" copy={error || "The security API returned no data."} action={<button type="button" onClick={() => void load()}>Try again</button>} />;
 
   const [title, description] = pageTitles[page];
-  const projects = Array.from(new Set(snapshot.findings.map((item) => item.project))).sort();
-  const scopedSnapshot: SecuritySnapshot = projectContext === "ALL" ? snapshot : {
-    ...snapshot,
-    findings: snapshot.findings.filter((item) => item.project === projectContext),
-    scannerRuns: snapshot.scannerRuns.filter((item) => item.project === projectContext),
-    gates: snapshot.gates.filter((item) => item.project === projectContext),
-    evidence: snapshot.evidence.filter((item) => item.project === projectContext),
-    auditEvents: snapshot.auditEvents.filter((item) => item.project === projectContext),
+  const projects = availableProjects;
+  const selectProject = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === "ALL") next.delete("project"); else next.set("project", value);
+    setSearchParams(next);
+  };
+  const scopedSnapshot: SecuritySnapshot = snapshot;
+  const navigateSecurity = (target: SecurityPage) => {
+    const query = searchParams.toString();
+    navigate(`${routeMap[target]}${query ? `?${query}` : ""}`);
   };
   return <div className="security-command-page">
     <header className="security-command-header">
       <div>
-        <div className="security-heading-kicker"><ShieldCheck size={14} /> DevSecOps & Compliance <span>DEMO MODE</span></div>
+        <div className="security-heading-kicker"><ShieldCheck size={14} /> DevSecOps & Compliance <span>LIVE DATA</span></div>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
       <div className="security-workspace-actions">
-        <label className="project-context-select"><span>Project context</span><select value={projectContext} onChange={(event) => setProjectContext(event.target.value)}><option value="ALL">All demo projects</option>{projects.map((project) => <option key={project}>{project}</option>)}</select></label>
-        <button type="button" className="review-findings-action" onClick={() => navigate(routeMap.findings)}>Review findings <ArrowRight size={14} /></button>
-        <div className="security-demo-disclosure"><Sparkles size={17} /><div><strong>Synthetic demonstration data</strong><span>No customer reports or raw secrets are accessed.</span></div></div>
+        <label className="project-context-select"><span>Project context</span><select value={projects.some((project) => project.id === projectContext) || projectContext === "ALL" ? projectContext : "ALL"} onChange={(event) => selectProject(event.target.value)}><option value="ALL">All projects</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+        <button type="button" className="review-findings-action" onClick={() => navigateSecurity("findings")}>Review findings <ArrowRight size={14} /></button>
+        <div className="security-demo-disclosure"><Sparkles size={17} /><div><strong>Authorized pipeline data</strong><span>Normalized findings only; detected secret values are never persisted.</span></div></div>
       </div>
     </header>
 
     <nav className="security-section-tabs" aria-label="Security module sections">
-      {(Object.keys(routeMap) as SecurityPage[]).map((item) => <button type="button" key={item} className={page === item ? "active" : ""} onClick={() => navigate(routeMap[item])}>{pageTitles[item][0]}</button>)}
+      {(Object.keys(routeMap) as SecurityPage[]).map((item) => <button type="button" key={item} className={page === item ? "active" : ""} onClick={() => navigateSecurity(item)}>{pageTitles[item][0]}</button>)}
     </nav>
 
     <main className="security-command-content">
-      {page === "overview" && <Overview snapshot={scopedSnapshot} onNavigate={(target) => navigate(routeMap[target])} onInvestigate={setSelectedFinding} />}
-      {page === "findings" && <FindingsExplorer findings={scopedSnapshot.findings} projects={projectContext === "ALL" ? projects : [projectContext]} onSelect={setSelectedFinding} />}
+      {page === "overview" && <Overview snapshot={scopedSnapshot} projectCount={projectContext === "ALL" ? projects.length : 1} onNavigate={navigateSecurity} onInvestigate={setSelectedFinding} />}
+      {page === "findings" && <FindingsExplorer projectId={projectContext === "ALL" ? undefined : projectContext} onSelect={setSelectedFinding} />}
       {page === "analytics" && <Analytics snapshot={scopedSnapshot} />}
       {page === "policies" && <Policies gates={scopedSnapshot.gates} />}
-      {page === "remediation" && <Remediation findings={scopedSnapshot.findings} />}
+      {page === "remediation" && <Remediation findings={scopedSnapshot.findings} onChanged={load} />}
       {page === "compliance" && <Compliance snapshot={scopedSnapshot} />}
       {page === "audit" && <AuditHistory snapshot={scopedSnapshot} />}
     </main>
@@ -122,14 +133,13 @@ const SecurityCommandCenter = () => {
   </div>;
 };
 
-const Overview = ({ snapshot, onNavigate, onInvestigate }: { snapshot: SecuritySnapshot; onNavigate: (page: SecurityPage) => void; onInvestigate: (finding: SecurityFinding) => void }) => {
+const Overview = ({ snapshot, projectCount, onNavigate, onInvestigate }: { snapshot: SecuritySnapshot; projectCount: number; onNavigate: (page: SecurityPage) => void; onInvestigate: (finding: SecurityFinding) => void }) => {
   const active = snapshot.findings.filter((item) => item.status !== "RESOLVED");
   const count = (severity: SecuritySeverity) => active.filter((item) => item.severity === severity).length;
-  const scannerCounts = countBy(active, (item) => item.scanner);
+  const scannerCounts = countBy(snapshot.scannerRuns, (item) => item.scanner);
   const failedGates = snapshot.gates.filter((gate) => gate.status === "FAILED");
   const scanProjects = new Set(snapshot.scannerRuns.map((run) => run.project));
-  const allProjects = new Set(snapshot.findings.map((item) => item.project));
-  const scanCoverage = allProjects.size ? Math.round(scanProjects.size / allProjects.size * 100) : 0;
+  const scanCoverage = projectCount ? Math.round(scanProjects.size / projectCount * 100) : 0;
   const donut = donutStyle(["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((severity) => ({
     color: severityColors[severity as SecuritySeverity], value: count(severity as SecuritySeverity),
   })));
@@ -139,91 +149,96 @@ const Overview = ({ snapshot, onNavigate, onInvestigate }: { snapshot: SecurityS
       <button type="button" className="posture-stat critical" onClick={() => onNavigate("findings")}><span><ShieldAlert /></span><div><small>CRITICAL RISKS</small><strong>{count("CRITICAL")}</strong><em>Immediate investigation</em></div><ArrowRight /></button>
       <button type="button" className="posture-stat high" onClick={() => onNavigate("findings")}><span><TriangleAlert /></span><div><small>HIGH PRIORITY FINDINGS</small><strong>{count("HIGH")}</strong><em>Engineering action required</em></div><ArrowRight /></button>
       <button type="button" className="posture-stat gates" onClick={() => onNavigate("policies")}><span><LockKeyhole /></span><div><small>FAILED SECURITY GATES</small><strong>{failedGates.length}</strong><em>Policy decisions to review</em></div><ArrowRight /></button>
-      <button type="button" className="posture-stat coverage" onClick={() => onNavigate("analytics")}><span><Target /></span><div><small>SCAN COVERAGE</small><strong>{scanCoverage}%</strong><em>{snapshot.scannerRuns.length} demo executions</em></div><ArrowRight /></button>
+      <button type="button" className="posture-stat coverage" onClick={() => onNavigate("analytics")}><span><Target /></span><div><small>SCAN COVERAGE</small><strong>{scanCoverage}%</strong><em>{snapshot.scannerRunsTotal} executions</em></div><ArrowRight /></button>
     </section>
 
     <section className="investigation-workbench">
       <header><div><span><Search size={17} /></span><div><p>SECURITY INVESTIGATION & TRIAGE</p><h2>Priority findings requiring analyst attention</h2></div></div><button type="button" onClick={() => onNavigate("findings")}>Open full explorer <ArrowRight size={14} /></button></header>
-      <div className="investigation-table-wrap"><table className="investigation-table"><thead><tr><th>Severity</th><th>Finding / Rule</th><th>Affected service</th><th>Scanner</th><th>Source location</th><th>Detected</th><th>Investigation</th></tr></thead><tbody>{[...active].sort(compareSeverity).slice(0, 6).map((item) => <tr key={item.id} tabIndex={0} onClick={() => onInvestigate(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onInvestigate(item); }}><td><SeverityBadge severity={item.severity} /></td><td><strong>{item.title}</strong><small>{item.rule}</small></td><td>{item.project}</td><td><span className="scanner-chip">{item.scanner}</span></td><td><code>{item.sourceLocation}</code></td><td>{relativeTime(item.detectedAt)}</td><td><button type="button" onClick={(event) => { event.stopPropagation(); onInvestigate(item); }}>Investigate <ArrowRight size={13} /></button></td></tr>)}</tbody></table></div>
+      <div className="investigation-table-wrap"><table className="investigation-table"><thead><tr><th>Severity</th><th>Finding / Rule</th><th>Affected service</th><th>Scanner</th><th>Source location</th><th>Detected</th><th>Investigation</th></tr></thead><tbody>{[...active].sort(compareSeverity).slice(0, 6).map((item) => <tr key={item.id} tabIndex={0} onClick={() => onInvestigate(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onInvestigate(item); }}><td><SeverityBadge severity={item.severity} /></td><td><strong>{item.title}</strong><small>{item.rule}</small></td><td>{item.project}</td><td><span className="scanner-chip">{item.scanner}</span></td><td><code>{item.sourceLocation}</code></td><td>{relativeTime(item.detectedAt)}</td><td><button type="button" onClick={(event) => { event.stopPropagation(); onInvestigate(item); }}>Investigate <ArrowRight size={13} /></button></td></tr>)}{!active.length && <tr><td colSpan={7}><div className="security-table-empty"><ShieldCheck size={24} /><strong>No persisted security findings yet</strong><span>Run a new pipeline to capture normalized scanner evidence.</span></div></td></tr>}</tbody></table></div>
     </section>
 
     <SecurityGateFlow snapshot={snapshot} />
 
     <section className="intelligence-section">
-      <header className="section-heading"><div><p>VULNERABILITY INTELLIGENCE</p><h2>Risk distribution and security signal quality</h2><span>Meaningful views derived only from the selected synthetic context.</span></div><button type="button" onClick={() => onNavigate("analytics")}>Deep-dive analytics <ArrowRight size={14} /></button></header>
+      <header className="section-heading"><div><p>VULNERABILITY INTELLIGENCE</p><h2>Risk distribution and security signal quality</h2><span>Views derived from authorized normalized scanner results.</span></div><button type="button" onClick={() => onNavigate("analytics")}>Deep-dive analytics <ArrowRight size={14} /></button></header>
       <div className="intelligence-grid">
         <SecurityCard className="severity-card" title="Severity distribution" subtitle="Active findings by priority" icon={<Target />}><div className="severity-donut-layout"><div className="severity-donut" style={donut}><div><strong>{active.length}</strong><span>Active</span></div></div><div className="severity-legend">{(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as SecuritySeverity[]).map((severity) => <div key={severity}><i style={{ background: severityColors[severity] }} /><span>{capitalize(severity)}</span><strong>{count(severity)}</strong></div>)}</div></div></SecurityCard>
-        <SecurityCard title="Scanner coverage" subtitle="Normalized signal volume" icon={<BarChart3 />}><HorizontalBars data={scannerCounts} /></SecurityCard>
-        <SecurityCard className="intelligence-trend" title="Findings trend" subtitle="Synthetic scan outcomes · last 14 days" icon={<Activity />}><SecurityTrend runs={snapshot.scannerRuns} /></SecurityCard>
+        <SecurityCard title="Scanner coverage" subtitle="Persisted scanner executions" icon={<BarChart3 />}>{snapshot.scannerRuns.length ? <HorizontalBars data={scannerCounts} /> : <div className="security-table-empty"><Activity size={22} /><strong>No scanner evidence yet</strong><span>Run a new pipeline to populate this view.</span></div>}</SecurityCard>
+        <SecurityCard className="intelligence-trend" title="Findings trend" subtitle="Pipeline scan outcomes · last 14 days" icon={<Activity />}><SecurityTrend runs={snapshot.scannerRuns} /></SecurityCard>
       </div>
     </section>
   </>;
 };
 
 const SecurityGateFlow = ({ snapshot }: { snapshot: SecuritySnapshot }) => {
-  type GateState = "PASSED" | "FAILED" | "REPORT ONLY";
-  const active = snapshot.findings.filter((item) => item.status !== "RESOLVED");
-  const hasRisk = (scanners: SecurityScanner[], severities: SecuritySeverity[]) => active.some((item) => scanners.includes(item.scanner) && severities.includes(item.severity));
+  type GateState = "PASSED" | "FAILED" | "NO DATA";
+  const gateState = (scanners: string[]): GateState => {
+    const results = snapshot.gates.filter((gate) => { const gateId = gate.gate.toLowerCase().replaceAll("_", "-"); return scanners.some((scanner) => gateId.includes(scanner.toLowerCase())); });
+    if (results.some((gate) => gate.status === "FAILED")) return "FAILED";
+    return results.length ? "PASSED" : "NO DATA";
+  };
   const controls: Array<{ name: string; detail: string; state: GateState; icon: ReactNode }> = [
-    { name: "Secret Detection", detail: "Gitleaks", state: active.some((item) => item.scanner === "Gitleaks") ? "FAILED" : "PASSED", icon: <Search /> },
-    { name: "SAST", detail: "Semgrep · Bandit", state: hasRisk(["Semgrep", "Bandit"], ["CRITICAL", "HIGH"]) ? "FAILED" : "PASSED", icon: <ShieldCheck /> },
-    { name: "Dependency Scan", detail: "pip-audit", state: "REPORT ONLY", icon: <ListFilter /> },
-    { name: "Container Scan", detail: "Trivy", state: hasRisk(["Trivy"], ["CRITICAL", "HIGH"]) ? "FAILED" : "PASSED", icon: <ShieldAlert /> },
-    { name: "Policy Evaluation", detail: "Configured gates", state: snapshot.gates.some((gate) => gate.status === "FAILED") ? "FAILED" : "PASSED", icon: <ClipboardCheck /> },
+    { name: "Secret Detection", detail: "Gitleaks", state: gateState(["Gitleaks"]), icon: <Search /> },
+    { name: "SAST", detail: "Semgrep · Bandit", state: gateState(["Semgrep", "Bandit"]), icon: <ShieldCheck /> },
+    { name: "Dependency Scan", detail: "pip-audit / npm-audit", state: gateState(["pip-audit", "npm-audit"]), icon: <ListFilter /> },
+    { name: "Container Scan", detail: "Trivy", state: gateState(["Trivy"]), icon: <ShieldAlert /> },
+    { name: "Policy Evaluation", detail: "Configured gates", state: !snapshot.gates.length ? "NO DATA" : snapshot.gates.some((gate) => gate.status === "FAILED") ? "FAILED" : "PASSED", icon: <ClipboardCheck /> },
   ];
   return <section className="security-gate-workspace">
-    <header className="section-heading"><div><p>SECURITY CONTROL PATH</p><h2>Pipeline security gates</h2><span>A logical policy view. Individual scanners may execute independently or in parallel; arrows do not assert runtime sequencing.</span></div><span className="demo-fixture-pill">DEMO FIXTURE</span></header>
+    <header className="section-heading"><div><p>SECURITY CONTROL PATH</p><h2>Pipeline security gates</h2><span>A logical policy view. Individual scanners may execute independently or in parallel; arrows do not assert runtime sequencing.</span></div><span className="demo-fixture-pill">LIVE RESULTS</span></header>
     <div className="security-gate-flow">{controls.map((control, index) => <div className="gate-flow-segment" key={control.name}><article className={control.state.toLowerCase().replace(" ", "-")}><span>{control.icon}</span><div><strong>{control.name}</strong><small>{control.detail}</small></div><b>{control.state}</b></article>{index < controls.length - 1 && <div className="gate-connector"><i /><ArrowRight size={13} /></div>}</div>)}</div>
   </section>;
 };
 
-const FindingsExplorer = ({ findings, projects, onSelect }: { findings: SecurityFinding[]; projects: string[]; onSelect: (finding: SecurityFinding) => void }) => {
-  const [query, setQuery] = useState("");
-  const [severity, setSeverity] = useState<SecuritySeverity | "ALL">("ALL");
-  const [scanner, setScanner] = useState<SecurityScanner | "ALL">("ALL");
-  const [project, setProject] = useState("ALL");
-  const [sort, setSort] = useState<FindingSort>("severity");
-  const [page, setPage] = useState(1);
-  const scanners = Array.from(new Set(findings.map((item) => item.scanner)));
-  const filtered = useMemo(() => findings.filter((item) => {
-    const text = `${item.title} ${item.rule} ${item.project} ${item.scanner} ${item.vulnerabilityId ?? ""}`.toLowerCase();
-    return (severity === "ALL" || item.severity === severity) && (scanner === "ALL" || item.scanner === scanner) && (project === "ALL" || item.project === project) && text.includes(query.trim().toLowerCase());
-  }).sort((a, b) => sort === "severity" ? compareSeverity(a, b) : sort === "newest" ? Date.parse(b.detectedAt) - Date.parse(a.detectedAt) : a.project.localeCompare(b.project)), [findings, project, query, scanner, severity, sort]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageItems = filtered.slice((Math.min(page, pageCount) - 1) * PAGE_SIZE, Math.min(page, pageCount) * PAGE_SIZE);
-  const updateFilter = (action: () => void) => { action(); setPage(1); };
+const FindingsExplorer = ({ projectId, onSelect }: { projectId?: string; onSelect: (finding: SecurityFinding) => void }) => {
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const severity = (params.get("severity") ?? "ALL") as SecuritySeverity | "ALL";
+  const scanner = (params.get("scanner") ?? "ALL") as SecurityScanner | "ALL";
+  const page = Math.max(1, Number(params.get("findingPage") ?? 1));
+  const [findings, setFindings] = useState<SecurityFinding[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loadingFindings, setLoadingFindings] = useState(true);
+  const [findingsError, setFindingsError] = useState("");
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const update = (key: string, value: string) => { const next = new URLSearchParams(params); if (!value || value === "ALL") next.delete(key); else next.set(key, value); if (key !== "findingPage") next.delete("findingPage"); setParams(next); };
+  useEffect(() => {
+    let active = true; setLoadingFindings(true); setFindingsError("");
+    const timer = window.setTimeout(() => { api.listSecurityFindings(projectId, (page - 1) * PAGE_SIZE, PAGE_SIZE, { severity: severity === "ALL" ? undefined : severity, scanner: scanner === "ALL" ? undefined : scanner, search: query.trim() || undefined }).then((result) => { if (active) { setFindings(result.items.map(mapSecurityFinding)); setTotal(result.total); } }).catch((error: unknown) => { if (active) setFindingsError(error instanceof Error ? error.message : "Unable to load findings"); }).finally(() => { if (active) setLoadingFindings(false); }); }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [page, projectId, query, scanner, severity]);
+  const scanners: SecurityScanner[] = ["Gitleaks", "Semgrep", "Bandit", "pip-audit", "npm-audit", "Trivy"];
 
   return <>
     <div className="findings-toolbar">
-      <label className="security-search"><Search size={15} /><input value={query} onChange={(event) => updateFilter(() => setQuery(event.target.value))} placeholder="Search rule, project, scanner or vulnerability ID" /></label>
-      <label><Filter size={14} /><select value={severity} onChange={(event) => updateFilter(() => setSeverity(event.target.value as SecuritySeverity | "ALL"))}><option value="ALL">All severities</option>{Object.keys(severityOrder).map((item) => <option key={item}>{item}</option>)}</select></label>
-      <label><SlidersHorizontal size={14} /><select value={scanner} onChange={(event) => updateFilter(() => setScanner(event.target.value as SecurityScanner | "ALL"))}><option value="ALL">All scanners</option>{scanners.map((item) => <option key={item}>{item}</option>)}</select></label>
-      <label><Target size={14} /><select value={project} onChange={(event) => updateFilter(() => setProject(event.target.value))}><option value="ALL">All projects</option>{projects.map((item) => <option key={item}>{item}</option>)}</select></label>
-      <label><ArrowDown size={14} /><select value={sort} onChange={(event) => setSort(event.target.value as FindingSort)}><option value="severity">Priority first</option><option value="newest">Newest first</option><option value="project">Project A–Z</option></select></label>
+      <label className="security-search"><Search size={15} /><input value={query} onChange={(event) => update("q", event.target.value)} placeholder="Search rule, project, scanner or vulnerability ID" /></label>
+      <label><Filter size={14} /><select value={severity} onChange={(event) => update("severity", event.target.value)}><option value="ALL">All severities</option>{Object.keys(severityOrder).map((item) => <option key={item}>{item}</option>)}</select></label>
+      <label><SlidersHorizontal size={14} /><select value={scanner} onChange={(event) => update("scanner", event.target.value)}><option value="ALL">All scanners</option>{scanners.map((item) => <option key={item}>{item}</option>)}</select></label>
     </div>
     <section className="security-table-card">
-      <header><div><ListFilter size={18} /><span><strong>Findings explorer</strong><small>{filtered.length} matching synthetic findings</small></span></div><span className="sanitized-badge"><ShieldCheck size={13} /> Sanitized data only</span></header>
-      <div className="security-table-scroll"><table><thead><tr><th>Finding</th><th>Severity</th><th>Scanner</th><th>Project</th><th>Source location</th><th>Status</th><th>Detected</th><th /></tr></thead><tbody>{pageItems.map((item) => <tr key={item.id} tabIndex={0} onClick={() => onSelect(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onSelect(item); }}><td><strong>{item.title}</strong><small>{item.rule}</small></td><td><SeverityBadge severity={item.severity} /></td><td><span className="scanner-chip">{item.scanner}</span></td><td>{item.project}</td><td><code>{item.sourceLocation}</code></td><td><StatusBadge status={item.status} /></td><td>{shortDate(item.detectedAt)}</td><td><button type="button" className="table-open" onClick={(event) => { event.stopPropagation(); onSelect(item); }}>Investigate <ArrowRight size={13} /></button></td></tr>)}</tbody></table></div>
-      {!pageItems.length && <div className="security-table-empty"><Search size={24} /><strong>No findings match these filters</strong><span>Try clearing a filter or using a broader search.</span></div>}
-      <footer><span>Showing {pageItems.length ? (Math.min(page, pageCount) - 1) * PAGE_SIZE + 1 : 0}–{Math.min(Math.min(page, pageCount) * PAGE_SIZE, filtered.length)} of {filtered.length}</span><div><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ChevronLeft size={15} /></button><b>Page {Math.min(page, pageCount)} of {pageCount}</b><button type="button" disabled={page >= pageCount} onClick={() => setPage((value) => value + 1)}><ChevronRight size={15} /></button></div></footer>
+      <header><div><ListFilter size={18} /><span><strong>Findings explorer</strong><small>{total} matching findings</small></span></div><span className="sanitized-badge"><ShieldCheck size={13} /> Normalized data only</span></header>
+      <div className="security-table-scroll"><table><thead><tr><th>Finding</th><th>Severity</th><th>Scanner</th><th>Project</th><th>Source location</th><th>Status</th><th>Detected</th><th /></tr></thead><tbody>{findings.map((item) => <tr key={item.id} tabIndex={0} onClick={() => onSelect(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onSelect(item); }}><td><strong>{item.title}</strong><small>{item.rule}</small></td><td><SeverityBadge severity={item.severity} /></td><td><span className="scanner-chip">{item.scanner}</span></td><td>{item.project}</td><td><code>{item.sourceLocation}</code></td><td><StatusBadge status={item.status} /></td><td>{shortDate(item.detectedAt)}</td><td><button type="button" className="table-open" onClick={(event) => { event.stopPropagation(); onSelect(item); }}>Investigate <ArrowRight size={13} /></button></td></tr>)}</tbody></table></div>
+      {!loadingFindings && !findings.length && <div className="security-table-empty"><Search size={24} /><strong>{findingsError || "No persisted findings match these filters"}</strong><span>{findingsError ? "Retry or check backend connectivity." : "Run a pipeline or clear the current filters."}</span></div>}
+      {loadingFindings && <div className="security-table-empty"><RefreshCw className="security-spin" size={24} /><strong>Loading findings</strong></div>}
+      <footer><span>Showing {findings.length ? (page - 1) * PAGE_SIZE + 1 : 0}–{Math.min(page * PAGE_SIZE, total)} of {total}</span><div><button type="button" disabled={page <= 1} onClick={() => update("findingPage", String(page - 1))}><ChevronLeft size={15} /></button><b>Page {Math.min(page, pageCount)} of {pageCount}</b><button type="button" disabled={page >= pageCount} onClick={() => update("findingPage", String(page + 1))}><ChevronRight size={15} /></button></div></footer>
     </section>
   </>;
 };
 
 const Analytics = ({ snapshot }: { snapshot: SecuritySnapshot }) => {
   const severityByProject = useMemo(() => Array.from(new Set(snapshot.findings.map((item) => item.project))).map((project) => ({ project, counts: countBy(snapshot.findings.filter((item) => item.project === project), (item) => item.severity) })), [snapshot.findings]);
-  const scannerCounts = useMemo(() => countBy(snapshot.findings, (item) => item.scanner), [snapshot.findings]);
+  const scannerCounts = useMemo(() => countBy(snapshot.scannerRuns, (item) => item.scanner), [snapshot.scannerRuns]);
   const fixed = snapshot.findings.filter((item) => item.status === "RESOLVED").length;
   return <div className="analytics-layout">
-    <div className="analytics-highlight"><div><span><BarChart3 size={18} /></span><strong>{snapshot.findings.length}</strong><small>Total synthetic findings</small></div><div><span><CheckCircle2 size={18} /></span><strong>{fixed}</strong><small>Marked resolved</small></div><div><span><Clock3 size={18} /></span><strong>{snapshot.findings.filter((item) => item.status === "IN_REVIEW").length}</strong><small>In review</small></div><div><span><ShieldAlert size={18} /></span><strong>{snapshot.gates.filter((item) => item.status === "FAILED").length}</strong><small>Failed demo gates</small></div></div>
+    <div className="analytics-highlight"><div><span><BarChart3 size={18} /></span><strong>{snapshot.findings.length}</strong><small>Total findings</small></div><div><span><CheckCircle2 size={18} /></span><strong>{fixed}</strong><small>Marked resolved</small></div><div><span><Clock3 size={18} /></span><strong>{snapshot.findings.filter((item) => item.status === "ACKNOWLEDGED").length}</strong><small>Acknowledged</small></div><div><span><ShieldAlert size={18} /></span><strong>{snapshot.gates.filter((item) => item.status === "FAILED").length}</strong><small>Failed gates</small></div></div>
     <div className="analytics-grid">
-      <SecurityCard title="Severity by project" subtitle="Synthetic findings grouped by demo project" icon={<BarChart3 />}>
-        <div className="project-severity-chart">{severityByProject.map(({ project, counts }) => { const total = Object.values(counts).reduce((sum, value) => sum + value, 0); return <div key={project}><span>{project}</span><div>{(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as SecuritySeverity[]).map((level) => counts[level] ? <i key={level} title={`${level}: ${counts[level]}`} style={{ background: severityColors[level], width: `${counts[level] / total * 100}%` }} /> : null)}</div><strong>{total}</strong></div>; })}</div>
+      <SecurityCard title="Severity by project" subtitle="Normalized findings grouped by project" icon={<BarChart3 />}>
+        {severityByProject.length ? <div className="project-severity-chart">{severityByProject.map(({ project, counts }) => { const total = Object.values(counts).reduce((sum, value) => sum + value, 0); return <div key={project}><span>{project}</span><div>{(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as SecuritySeverity[]).map((level) => counts[level] ? <i key={level} title={`${level}: ${counts[level]}`} style={{ background: severityColors[level], width: `${counts[level] / total * 100}%` }} /> : null)}</div><strong>{total}</strong></div>; })}</div> : <div className="security-table-empty"><ShieldCheck size={22} /><strong>No persisted findings</strong><span>Findings appear after a new scanner report is normalized.</span></div>}
         <div className="compact-legend">{(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as SecuritySeverity[]).map((level) => <span key={level}><i style={{ background: severityColors[level] }} />{capitalize(level)}</span>)}</div>
       </SecurityCard>
-      <SecurityCard title="Scanner coverage" subtitle="Finding volume by normalized source" icon={<Target />}><HorizontalBars data={scannerCounts} /></SecurityCard>
-      <SecurityCard className="analytics-trend" title="Scanner execution history" subtitle="Pass/fail outcomes from the synthetic provider" icon={<Activity />}><SecurityTrend runs={snapshot.scannerRuns} /></SecurityCard>
-      <SecurityCard title="Interpretation notes" subtitle="How to read this demonstration" icon={<Info />}><div className="interpretation-list"><p><i />Counts represent synthetic records, not customer risk.</p><p><i />A failed scan result remains distinct from an unresolved finding.</p><p><i />Currently executing scans would not be counted as completed outcomes.</p><p><i />Future production aggregation requires tenant-authorized backend endpoints.</p></div></SecurityCard>
+      <SecurityCard title="Scanner coverage" subtitle="Persisted executions by scanner" icon={<Target />}>{snapshot.scannerRuns.length ? <HorizontalBars data={scannerCounts} /> : <div className="security-table-empty"><Activity size={22} /><strong>No scanner executions</strong><span>Run a new pipeline to populate this view.</span></div>}</SecurityCard>
+      <SecurityCard className="analytics-trend" title="Scanner execution history" subtitle="Pass/fail outcomes from pipeline executions" icon={<Activity />}><SecurityTrend runs={snapshot.scannerRuns} /></SecurityCard>
+      <SecurityCard title="Interpretation notes" subtitle="How to read the live data" icon={<Info />}><div className="interpretation-list"><p><i />Only normalized reports persisted by the backend are displayed.</p><p><i />A failed scan result remains distinct from an unresolved finding.</p><p><i />Active runs refresh every ten seconds.</p><p><i />Historical runs without durable reports are intentionally excluded.</p></div></SecurityCard>
     </div>
   </div>;
 };
@@ -237,39 +252,57 @@ const Policies = ({ gates }: { gates: SecuritySnapshot["gates"] }) => {
     { scanner: "pip-audit", rule: "Report-only", detail: "Findings are captured for review; unknown severity is not promoted automatically.", tone: "neutral" },
   ];
   return <>
-    <div className="read-only-banner"><LockKeyhole size={18} /><div><strong>Read-only policy view</strong><span>This demonstration reflects existing policy concepts and cannot modify the backend policy engine.</span></div><span>NO PERSISTENCE</span></div>
+    <div className="read-only-banner"><LockKeyhole size={18} /><div><strong>Versioned policy view</strong><span>Gate outcomes are linked to persisted pipeline policy versions. Editing policies is not exposed here.</span></div><span>READ ONLY</span></div>
     <section className="policy-grid">{policies.map((policy) => <article key={policy.scanner}><header><span className={policy.tone}><ShieldCheck size={18} /></span><div><strong>{policy.scanner}</strong><small>Pipeline security control</small></div></header><h2>{policy.rule}</h2><p>{policy.detail}</p><footer><CheckCircle2 size={14} /> Evaluated during the security stage</footer></article>)}</section>
-    <SecurityCard title="Recent gate evaluations" subtitle="Synthetic examples only" icon={<ClipboardCheck />}>
+    <SecurityCard title="Recent gate evaluations" subtitle="Persisted policy outcomes" icon={<ClipboardCheck />}>
       <div className="gate-evaluation-table">{gates.map((gate) => <div key={gate.id}><span className={gate.status.toLowerCase()}>{gate.status === "PASSED" ? <CheckCircle2 /> : <XCircle />}{gate.status}</span><strong>{gate.gate}</strong><span>{gate.project}</span><small>{gate.reason}</small><time>{shortDate(gate.evaluatedAt)}</time></div>)}</div>
     </SecurityCard>
   </>;
 };
 
-const Remediation = ({ findings }: { findings: SecurityFinding[] }) => {
-  const [localStatus, setLocalStatus] = useState<Record<string, FindingStatus>>({});
-  const queue = findings.filter((item) => item.status !== "RESOLVED").sort(compareSeverity);
+const Remediation = ({ findings, onChanged }: { findings: SecurityFinding[]; onChanged: () => Promise<void> }) => {
+  const [busy, setBusy] = useState("");
+  const [workflowError, setWorkflowError] = useState("");
+  const [dialog, setDialog] = useState<{ item: SecurityFinding; action: "assign" | "exception" } | null>(null);
+  const [assignee, setAssignee] = useState("");
+  const [reason, setReason] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const queue = [...findings].sort(compareSeverity);
+  const act = async (item: SecurityFinding, action: "assign" | "acknowledge" | "resolve" | "reopen" | "exception", values: { assignee?: string; reason?: string; expiresAt?: string } = {}) => {
+    setBusy(item.id); setWorkflowError("");
+    try { await api.updateSecurityFinding(item.id, { action, assignee: values.assignee, reason: values.reason, expires_at: values.expiresAt ? new Date(values.expiresAt).toISOString() : undefined }); setDialog(null); await onChanged(); }
+    catch (error) { setWorkflowError(error instanceof Error ? error.message : "Workflow update failed"); }
+    finally { setBusy(""); }
+  };
+  const openDialog = (item: SecurityFinding, action: "assign" | "exception") => { setAssignee(item.assignedTo ?? ""); setReason(""); setExpiresAt(""); setDialog({ item, action }); };
   return <>
-    <div className="local-demo-banner"><Info size={16} />Changes below exist only in this browser session. Nothing is written to the backend.</div>
+    {workflowError && <div className="local-demo-banner"><Info size={16} />{workflowError}</div>}
     <section className="remediation-board">
-      {(["OPEN", "IN_REVIEW", "RESOLVED"] as FindingStatus[]).map((status) => { const items = queue.filter((item) => (localStatus[item.id] ?? item.status) === status); return <div className="remediation-column" key={status}><header><span>{status.replace("_", " ")}</span><b>{items.length}</b></header><div>{items.map((item) => <article key={item.id}><div><SeverityBadge severity={item.severity} /><span>{item.scanner}</span></div><h3>{item.title}</h3><p>{item.recommendedAction}</p><footer><span>{item.project}</span>{status !== "RESOLVED" && <button type="button" onClick={() => setLocalStatus((current) => ({ ...current, [item.id]: status === "OPEN" ? "IN_REVIEW" : "RESOLVED" }))}>{status === "OPEN" ? "Start review" : "Mark resolved"}<ArrowRight size={12} /></button>}</footer></article>)}</div></div>; })}
+      {(["OPEN", "ACKNOWLEDGED", "EXCEPTION", "RESOLVED"] as FindingStatus[]).map((status) => { const items = queue.filter((item) => item.status === status); return <div className="remediation-column" key={status}><header><span>{status.replace("_", " ")}</span><b>{items.length}</b></header><div>{items.map((item) => <article key={item.id}><div><SeverityBadge severity={item.severity} /><span>{item.scanner}</span></div><h3>{item.title}</h3><p>{item.recommendedAction}</p><footer><span>{item.assignedTo ?? item.project}</span><div>{!item.assignedTo && <button disabled={busy === item.id} type="button" onClick={() => openDialog(item, "assign")}>Assign</button>}{status === "OPEN" && <button disabled={busy === item.id} type="button" onClick={() => void act(item, "acknowledge")}>Acknowledge</button>}{status === "ACKNOWLEDGED" && <><button disabled={busy === item.id} type="button" onClick={() => void act(item, "resolve")}>Resolve</button><button disabled={busy === item.id} type="button" onClick={() => openDialog(item, "exception")}>Exception</button></>}{(status === "RESOLVED" || status === "EXCEPTION") && <button disabled={busy === item.id} type="button" onClick={() => void act(item, "reopen")}>Reopen</button>}</div></footer></article>)}{!items.length && <div className="remediation-empty"><ShieldCheck size={18} /><span>No {status.toLowerCase()} findings</span></div>}</div></div>; })}
     </section>
+    {dialog && <div className="security-modal-backdrop" role="presentation" onMouseDown={() => setDialog(null)}><form className="security-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); void act(dialog.item, dialog.action, { assignee, reason, expiresAt }); }}><header><div><small>FINDING WORKFLOW</small><h2>{dialog.action === "assign" ? "Assign finding" : "Request exception"}</h2><p>{dialog.item.title}</p></div><button type="button" onClick={() => setDialog(null)} aria-label="Close"><X size={18} /></button></header>{dialog.action === "assign" ? <label>Assignee<input autoFocus required value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="Email or user ID" /></label> : <><label>Business justification<textarea autoFocus required value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why the exception is required" /></label><label>Expires on<input required type="date" min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)} value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></>}<footer><button type="button" onClick={() => setDialog(null)}>Cancel</button><button type="submit" disabled={busy === dialog.item.id}>{busy ? "Saving…" : dialog.action === "assign" ? "Assign finding" : "Create exception"}</button></footer></form></div>}
   </>;
 };
 
-const Compliance = ({ snapshot }: { snapshot: SecuritySnapshot }) => <>
-  <div className="compliance-notice"><FileCheck2 size={21} /><div><strong>Evidence inventory—not certification</strong><span>This synthetic demonstration does not claim SOC 2, HIPAA, PCI-DSS, ISO 27001, or any other certification.</span></div></div>
-  <div className="compliance-summary"><article><span><FileCheck2 /></span><div><strong>{snapshot.evidence.length}</strong><small>Evidence items</small></div></article><article><span><Activity /></span><div><strong>{snapshot.scannerRuns.length}</strong><small>Scanner executions</small></div></article><article><span><AlertTriangle /></span><div><strong>{snapshot.evidence.filter((item) => item.status === "REVIEW_REQUIRED").length}</strong><small>Review required</small></div></article></div>
-  <SecurityCard title="Evidence inventory" subtitle="Sanitized synthetic records" icon={<ClipboardCheck />}>
-    <div className="evidence-table"><div className="evidence-head"><span>Evidence</span><span>Project</span><span>Source</span><span>Captured</span><span>Status</span></div>{snapshot.evidence.map((item) => <div key={item.id}><span><strong>{item.title}</strong><small>{item.category}</small></span><span>{item.project}</span><span className="scanner-chip">{item.source}</span><span>{shortDate(item.capturedAt)}</span><span className={`evidence-status ${item.status.toLowerCase()}`}>{item.status.replace("_", " ")}</span></div>)}</div>
+const Compliance = ({ snapshot }: { snapshot: SecuritySnapshot }) => {
+  const [framework, setFramework] = useState(snapshot.complianceCoverage[0]?.framework ?? "");
+  const coverage = snapshot.complianceCoverage.find((item) => item.framework === framework);
+  const evidence = snapshot.evidence.filter((item) => !framework || item.frameworkControls[framework]?.length);
+  return <>
+  <div className="compliance-notice"><FileCheck2 size={21} /><div><strong>Evidence coverage—not certification</strong><span>Framework mappings use authorized pipeline evidence and do not claim certification, attestation, or control effectiveness.</span></div><select aria-label="Selected compliance framework" value={framework} onChange={(event) => setFramework(event.target.value)}>{snapshot.complianceCoverage.map((item) => <option key={item.framework}>{item.framework}</option>)}</select></div>
+  <div className="compliance-summary"><article><span><FileCheck2 /></span><div><strong>{evidence.length}</strong><small>Mapped evidence</small></div></article><article><span><Activity /></span><div><strong>{coverage ? `${coverage.coveragePercent}%` : "0%"}</strong><small>Evidence coverage</small></div></article><article><span><AlertTriangle /></span><div><strong>{evidence.filter((item) => item.status === "REVIEW_REQUIRED").length}</strong><small>Review required</small></div></article></div>
+  <SecurityCard title="Evidence inventory" subtitle={`${framework || "Framework"} mappings with immutable run provenance`} icon={<ClipboardCheck />}>
+    <div className="evidence-table"><div className="evidence-head"><span>Evidence / controls</span><span>Project</span><span>Provenance</span><span>Captured</span><span>Status</span></div>{evidence.map((item) => <div key={item.id}><span><strong>{item.title}</strong><small>{(item.frameworkControls[framework] ?? []).join(", ") || "Not mapped"}</small></span><span>{item.project}</span><span><code>{item.runId.slice(0, 8)}</code><small>{item.commitSha?.slice(0, 12) ?? "commit unavailable"} / {item.imageDigest?.slice(-19) ?? "digest unavailable"} / {item.source}</small></span><span>{shortDate(item.capturedAt)}</span><span className={`evidence-status ${item.status.toLowerCase()}`}>{item.status.replace("_", " ")}</span></div>)}</div>
   </SecurityCard>
-  <SecurityCard title="Scanner history" subtitle="Recent synthetic security executions" icon={<History />}>
+  <SecurityCard title="Scanner history" subtitle="Recent authorized security executions" icon={<History />}>
     <div className="scanner-history">{snapshot.scannerRuns.slice(0, 10).map((run) => <div key={run.id}><span className={run.status.toLowerCase()}>{run.status === "PASSED" ? <CheckCircle2 /> : <XCircle />}</span><strong>{run.scanner}</strong><span>{run.project}</span><small>{run.findings} findings · {run.durationSeconds}s</small><time>{dateTime(run.executedAt)}</time></div>)}</div>
   </SecurityCard>
-</>;
+  </>;
+};
 
 const AuditHistory = ({ snapshot }: { snapshot: SecuritySnapshot }) => <>
-  <div className="audit-summary"><span><History size={20} /></span><div><strong>Local demonstration timeline</strong><p>Events are synthetic and are not an immutable production audit log.</p></div><b>{snapshot.auditEvents.length} EVENTS</b></div>
-  <section className="audit-timeline">{snapshot.auditEvents.map((event) => <article key={event.id}><div className={`audit-marker ${event.tone}`}><i /></div><div className="audit-event"><header><span>{event.action}</span><time>{dateTime(event.occurredAt)}</time></header><p>{event.detail}</p><footer><span>{event.actor}</span><i /> <span>{event.project}</span><b>DEMO</b></footer></div></article>)}</section>
+  <div className="audit-summary"><span><History size={20} /></span><div><strong>Immutable security timeline</strong><p>Scanner and remediation events are persisted as append-only audit records.</p></div><b>{snapshot.auditEvents.length} EVENTS</b></div>
+  <section className="audit-timeline">{snapshot.auditEvents.map((event) => <article key={event.id}><div className={`audit-marker ${event.tone}`}><i /></div><div className="audit-event"><header><span>{event.action}</span><time>{dateTime(event.occurredAt)}</time></header><p>{event.detail}</p><footer><span>{event.actor}</span><i /> <span>{event.project}</span><b>RECORDED</b></footer></div></article>)}</section>
 </>;
 
 const SecurityCard = ({ title, subtitle, icon, action, className = "", children }: { title: string; subtitle: string; icon: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) => <section className={`security-card ${className}`}><header className="security-card-header"><span>{icon}</span><div><h2>{title}</h2><p>{subtitle}</p></div>{action}</header>{children}</section>;
@@ -294,17 +327,17 @@ const FindingDrawer = ({ finding, scannerRun, onClose }: { finding: SecurityFind
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
   const evidence = finding.scanner === "Gitleaks"
-    ? "A credential-shaped pattern was detected. The matched value is intentionally removed from this demonstration."
+    ? "A credential-shaped pattern was detected. The matched value is intentionally never persisted."
     : `A normalized ${finding.scanner} result identified this rule at the supplied source location. Raw scanner output is not included.`;
   return <div className="finding-drawer-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><aside className="finding-drawer" role="dialog" aria-modal="true" aria-label={`Security investigation ${finding.id}`}>
-    <header><div><small>SECURITY INVESTIGATION · DEMO {finding.id}</small><h2>{finding.title}</h2><p>{finding.project} · detected {relativeTime(finding.detectedAt)}</p></div><button type="button" onClick={onClose} aria-label="Close security investigation"><X size={18} /></button></header>
+    <header><div><small>SECURITY INVESTIGATION · {finding.id}</small><h2>{finding.title}</h2><p>{finding.project} · detected {relativeTime(finding.detectedAt)}</p></div><button type="button" onClick={onClose} aria-label="Close security investigation"><X size={18} /></button></header>
     <div className="drawer-badges"><SeverityBadge severity={finding.severity} /><span className="scanner-chip">{finding.scanner}</span><StatusBadge status={finding.status} /></div>
-    <div className="investigation-summary"><span><ShieldAlert size={17} /></span><div><strong>{finding.severity === "CRITICAL" ? "Immediate investigation recommended" : "Engineering review recommended"}</strong><p>This prioritization is derived from synthetic severity and policy context.</p></div></div>
+    <div className="investigation-summary"><span><ShieldAlert size={17} /></span><div><strong>{finding.severity === "CRITICAL" ? "Immediate investigation recommended" : "Engineering review recommended"}</strong><p>Prioritization is derived from normalized scanner severity and policy context.</p></div></div>
     <section><div className="drawer-section-title"><span>01</span><h3>Finding identity</h3></div><dl><div><dt>Rule</dt><dd>{finding.rule}</dd></div><div><dt>Vulnerability ID</dt><dd>{finding.vulnerabilityId ?? "Not supplied"}</dd></div><div><dt>Scanner</dt><dd>{finding.scanner}</dd></div><div><dt>Affected service</dt><dd>{finding.project}</dd></div><div className="drawer-wide-field"><dt>Source location</dt><dd><code>{finding.sourceLocation}</code></dd></div><div><dt>Detected</dt><dd>{dateTime(finding.detectedAt)}</dd></div></dl></section>
     <section><div className="drawer-section-title"><span>02</span><h3>Sanitized evidence</h3></div><div className="evidence-callout"><FileCheck2 size={17} /><p>{evidence}</p></div></section>
     <section><div className="drawer-section-title"><span>03</span><h3>Description</h3></div><p>{finding.description}</p></section>
     <section className="drawer-action"><div className="drawer-section-title"><span>04</span><h3>Remediation guidance</h3></div><p>{finding.recommendedAction}</p></section>
-    <section><div className="drawer-section-title"><span>05</span><h3>Related execution</h3></div><div className="related-execution"><div><span>Related scan</span><strong>{scannerRun ? `${scannerRun.scanner} · ${scannerRun.id}` : "No linked scan in fixture"}</strong><small>{scannerRun ? `${scannerRun.status} · ${dateTime(scannerRun.executedAt)}` : "Unavailable"}</small></div><div><span>Related pipeline run</span><strong>Not linked in demo fixture</strong><small>No production run relationship is implied.</small></div></div></section>
+    <section><div className="drawer-section-title"><span>05</span><h3>Related execution</h3></div><div className="related-execution"><div><span>Related scan</span><strong>{scannerRun ? `${scannerRun.scanner} · ${scannerRun.id}` : "No linked scan available"}</strong><small>{scannerRun ? `${scannerRun.status} · ${dateTime(scannerRun.executedAt)}` : "Unavailable"}</small></div><div><span>Related pipeline run</span><strong>Unavailable in this response</strong><small>Use the evidence view for run provenance.</small></div></div></section>
     <footer><ShieldCheck size={15} /> Synthetic and sanitized. No raw secret values or private reports are present.</footer>
   </aside></div>;
 };

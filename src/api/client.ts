@@ -45,7 +45,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<R>(method: string, path: string, body?: unknown): Promise<R> {
+async function request<R>(method: string, path: string, body?: unknown, notifyAuth = true): Promise<R> {
   let response: Response;
   try {
     const headers: Record<string, string> = {};
@@ -66,7 +66,7 @@ async function request<R>(method: string, path: string, body?: unknown): Promise
 
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    notifyAuthorization(response.status);
+    if (notifyAuth) notifyAuthorization(response.status);
     throw new ApiError(response.status, data as T.ApiErrorBody | null);
   }
   return data as R;
@@ -119,19 +119,82 @@ export const api = {
   validateAzureConnection: (id: T.UUID) =>
     request<T.AzureValidation>("POST", `${V1}/azure/connections/${encodeURIComponent(id)}/validate`),
   listAzureSubscriptions: (id: T.UUID) =>
-    request<T.AzureResource[]>("GET", `${V1}/azure/connections/${encodeURIComponent(id)}/subscriptions`),
+    request<T.AzureResource[]>("GET", `${V1}/azure/connections/${encodeURIComponent(id)}/subscriptions`, undefined, false),
   listAzureResources: (
     id: T.UUID,
-    resource: "resource-groups" | "registries" | "container-apps" | "container-app-environments",
+    resource: "resource-groups" | "registries" | "container-apps" | "container-app-environments" | "container-app-jobs" | "managed-identities",
     subscriptionId: string,
   ) => request<T.AzureResource[]>(
     "GET",
     `${V1}/azure/connections/${encodeURIComponent(id)}/${resource}?subscription_id=${encodeURIComponent(subscriptionId)}`,
+    undefined,
+    false,
   ),
   getAzureRunnerBinding: () =>
     request<T.AzureRunnerBinding>("GET", `${V1}/azure/runner-binding`),
   getAzureRunnerReadiness: () =>
     request<T.AzureRunnerReadiness>("GET", `${V1}/azure/runner-binding/readiness`),
+  getRunnerReadiness: () =>
+    request<T.RunnerReadiness>("GET", `${V1}/runners/readiness`),
+  getDoraMetrics: (projectId: T.UUID, environment: T.DeploymentEnvironment = "dev", days = 30) =>
+    request<T.DoraMetrics>("GET", `${V1}/dora/metrics?project_id=${encodeURIComponent(projectId)}&environment=${encodeURIComponent(environment)}&days=${days}`),
+  getMonitoringOverview: (filters: { projectId: T.UUID; environment?: string; componentId?: T.UUID; start: string; end: string }) => {
+    const query = new URLSearchParams({ project_id: filters.projectId, start: filters.start, end: filters.end });
+    if (filters.environment) query.set("environment", filters.environment);
+    if (filters.componentId) query.set("component_id", filters.componentId);
+    return request<T.MonitoringOverview>("GET", `${V1}/monitoring/overview?${query}`);
+  },
+  listMonitoringServices: (filters: { projectId: T.UUID; environment?: string; componentId?: T.UUID; start: string; end: string; offset?: number; limit?: number }) => {
+    const query = new URLSearchParams({
+      project_id: filters.projectId, start: filters.start, end: filters.end,
+      offset: String(filters.offset ?? 0), limit: String(filters.limit ?? 25),
+    });
+    if (filters.environment) query.set("environment", filters.environment);
+    if (filters.componentId) query.set("component_id", filters.componentId);
+    return request<T.MonitoringServicePage>("GET", `${V1}/monitoring/services?${query}`);
+  },
+  searchMonitoringLogs: (filters: { projectId: T.UUID; environment?: string; componentId?: T.UUID; text?: string; severity?: string; start: string; end: string; cursor?: number; limit?: number }) => {
+    const query = new URLSearchParams({
+      project_id: filters.projectId, start: filters.start, end: filters.end,
+      limit: String(filters.limit ?? 50),
+    });
+    if (filters.environment) query.set("environment", filters.environment);
+    if (filters.componentId) query.set("component_id", filters.componentId);
+    if (filters.text) query.set("text", filters.text);
+    if (filters.severity) query.set("severity", filters.severity);
+    if (filters.cursor !== undefined) query.set("cursor", String(filters.cursor));
+    return request<T.MonitoringLogPage>("GET", `${V1}/monitoring/logs?${query}`);
+  },
+  createPerformanceConfiguration: (projectId: T.UUID, body: T.PerformanceConfigurationWrite) =>
+    request<T.PerformanceConfiguration>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/configurations`, body),
+  listPerformanceExecutions: (projectId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.PerformanceExecution>>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/performance/executions?offset=${offset}&limit=${limit}`),
+  enqueuePerformanceExecution: (projectId: T.UUID, configurationId: T.UUID) =>
+    request<T.PerformanceExecution>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/configurations/${encodeURIComponent(configurationId)}/executions`),
+  approvePerformanceExecution: (projectId: T.UUID, executionId: T.UUID) =>
+    request<T.PerformanceExecution>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/executions/${encodeURIComponent(executionId)}/approve`),
+  getSecuritySnapshot: (projectId?: T.UUID) =>
+    request<T.SecuritySnapshotApi>("GET", `${V1}/security/snapshot${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),
+  listSecurityFindings: (projectId?: T.UUID, offset = 0, limit = 25, filters: { severity?: string; scanner?: string; search?: string } = {}) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (projectId) query.set("project_id", projectId);
+    if (filters.severity) query.set("severity", filters.severity);
+    if (filters.scanner) query.set("scanner", filters.scanner);
+    if (filters.search) query.set("search", filters.search);
+    return request<T.Page<T.SecuritySnapshotApi["findings"][number]>>("GET", `${V1}/security/findings?${query}`);
+  },
+  listSecurityScans: (projectId?: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.SecuritySnapshotApi["scanner_runs"][number]>>("GET", `${V1}/security/scans?offset=${offset}&limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ""}`),
+  listSecurityGates: (projectId?: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.SecuritySnapshotApi["gates"][number]>>("GET", `${V1}/security/gates?offset=${offset}&limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ""}`),
+  listSecurityEvidence: (projectId?: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.SecuritySnapshotApi["evidence"][number]>>("GET", `${V1}/security/evidence?offset=${offset}&limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ""}`),
+  listSecurityAuditEvents: (projectId?: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.SecuritySnapshotApi["audit_events"][number]>>("GET", `${V1}/security/audit-events?offset=${offset}&limit=${limit}${projectId ? `&project_id=${encodeURIComponent(projectId)}` : ""}`),
+  updateSecurityFinding: (findingId: T.UUID, body: { action: "assign" | "acknowledge" | "resolve" | "reopen" | "exception"; assignee?: string; reason?: string; expires_at?: string }) =>
+    request<T.SecuritySnapshotApi["findings"][number]>("POST", `${V1}/security/findings/${encodeURIComponent(findingId)}/workflow`, body),
+  getPipelineRunEligibility: (pipelineId: T.UUID, mode: T.CIRunMode) =>
+    request<T.PipelineRunEligibility>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/run-eligibility?mode=${encodeURIComponent(mode)}`),
   listDeploymentStrategies: () =>
     request<T.DeploymentStrategy[]>("GET", `${V1}/deployment-strategies`),
   listDeploymentTargets: (pipelineId: T.UUID) =>
@@ -144,6 +207,40 @@ export const api = {
     request<T.CDConfiguration[]>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/cd-configurations`),
   publishCDConfiguration: (pipelineId: T.UUID, body: T.CDConfigurationWrite) =>
     request<T.CDConfiguration>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/cd-configurations`, body),
+  listComponentRegistryBindings: (projectId: T.UUID) =>
+    request<T.ComponentRegistryBinding[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/component-registry-bindings`),
+  saveComponentRegistryBinding: (projectId: T.UUID, componentId: T.UUID, body: T.ComponentRegistryBindingWrite) =>
+    request<T.ComponentRegistryBinding>("PUT", `${V1}/projects/${encodeURIComponent(projectId)}/component-registry-bindings/${encodeURIComponent(componentId)}`, body),
+  listProjectReleaseBundles: (projectId: T.UUID) =>
+    request<T.ProjectReleaseBundle[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/release-bundles`),
+  createProjectReleaseBundle: (projectId: T.UUID, items: Array<{ component_id: T.UUID; release_id: T.UUID }>) =>
+    request<T.ProjectReleaseBundle>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/release-bundles`, { items }),
+  listProjectCDConfigurations: (projectId: T.UUID) =>
+    request<T.ProjectCDConfiguration[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/cd-configurations`),
+  publishProjectCDConfiguration: (projectId: T.UUID, body: T.ProjectCDConfigurationWrite) =>
+    request<T.ProjectCDConfiguration>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/cd-configurations`, body),
+  listProjectDeployments: (projectId: T.UUID) =>
+    request<T.ProjectDeployment[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/deployments`),
+  getProjectDeploymentPlan: (projectId: T.UUID, deploymentId: T.UUID) =>
+    request<T.ProjectDeploymentPlan>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/plan`),
+  getProjectDeploymentCapabilities: (projectId: T.UUID) =>
+    request<T.ProjectDeploymentCapabilities>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/deployment-capabilities`),
+  createProjectDeployment: (projectId: T.UUID, body: { bundle_id: T.UUID; configuration_id: T.UUID; environment: T.DeploymentEnvironment; component_ids: T.UUID[] | null; idempotency_key: string }) =>
+    request<T.ProjectDeployment>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments`, body),
+  executeProjectDeployment: (projectId: T.UUID, deploymentId: T.UUID) =>
+    request<T.ProjectDeployment>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/execute`),
+  cancelProjectDeployment: (projectId: T.UUID, deploymentId: T.UUID) =>
+    request<T.ProjectDeployment>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/cancel`),
+  rollbackProjectDeploymentComponent: (projectId: T.UUID, deploymentId: T.UUID, componentId: T.UUID) =>
+    request<T.ProjectDeployment>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/rollback`, { component_id: componentId }),
+  decideProjectDeploymentStrategy: (projectId: T.UUID, deploymentId: T.UUID, componentId: T.UUID, action: "cutover_new" | "select_new" | "select_previous") =>
+    request<T.ProjectDeployment>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/strategy-decision`, { component_id: componentId, action }),
+  listDeploymentApprovals: (projectId: T.UUID, deploymentId: T.UUID) =>
+    request<T.DeploymentApproval[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/approvals`),
+  recordDeploymentApproval: (projectId: T.UUID, deploymentId: T.UUID, body: { gate: T.DeploymentApproval["gate"]; decision: T.DeploymentApproval["decision"]; reason: string }) =>
+    request<T.DeploymentApproval>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/approvals`, body),
+  listDeploymentQAEvidence: (projectId: T.UUID, deploymentId: T.UUID) =>
+    request<T.QAEvidence[]>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/deployments/${encodeURIComponent(deploymentId)}/qa-evidence`),
 
   listProjects: (offset = 0, limit = 25) =>
     request<T.Page<T.Project>>("GET", `${V1}/projects${page(offset, limit)}`),
@@ -189,10 +286,11 @@ export const api = {
 
   createRun: (pipelineId: T.UUID, body: T.RunCreate = {}) =>
     request<T.Run>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs`, body),
-  startLocalRun: (pipelineId: T.UUID, repositoryId: T.UUID, branch: string) =>
+  startLocalRun: (pipelineId: T.UUID, repositoryId: T.UUID, branch: string, mode: T.CIRunMode = "validation_only") =>
     request<T.Run>("POST", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/local-runs`, {
       repository_id: repositoryId,
       branch,
+      mode,
     }),
   listRuns: (pipelineId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.RunSummary>>("GET", `${V1}/pipelines/${encodeURIComponent(pipelineId)}/runs${page(offset, limit)}`),
@@ -216,6 +314,12 @@ export const api = {
     );
   },
   executeRun: (id: T.UUID) => request<T.Run>("POST", `${V1}/runs/${encodeURIComponent(id)}/execute`),
+  retryStage: (runId: T.UUID, stageId: string) =>
+    request<T.Run>("POST", `${V1}/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stageId)}/retry`),
+  getRunExecutionJob: (id: T.UUID) =>
+    request<T.ExecutionJob>("GET", `${V1}/runs/${encodeURIComponent(id)}/execution-job`),
+  cancelExecutionJob: (id: T.UUID) =>
+    request<T.ExecutionJob>("POST", `${V1}/execution-jobs/${encodeURIComponent(id)}/cancel`),
   listStages: (runId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.StageRunSummary>>("GET", `${V1}/runs/${encodeURIComponent(runId)}/stages${page(offset, limit)}`),
   getStage: (runId: T.UUID, stageId: string) =>

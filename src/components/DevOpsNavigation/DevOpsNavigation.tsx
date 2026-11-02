@@ -123,25 +123,25 @@ const DevOpsNavigation = ({ collapsed, onToggle, projectId, pipelineId, runId }:
           items: [
             pipelineBase
               ? { label: "CD Configurations", path: `${pipelineBase}/cd`, permission: "pipeline:read", exact: true }
-              : { label: "CD Configurations", permission: "pipeline:write", unavailableReason: "Select a pipeline first" },
+              : { label: "CD Configurations", path: "/devops/cd/configurations", permission: "pipeline:read", exact: true },
             pipelineBase
               ? { label: "Deployment Environments", path: `${pipelineBase}/environments`, permission: "pipeline:read", exact: true }
-              : { label: "Deployment Environments", unavailableReason: "Select a pipeline first" },
+              : { label: "Deployment Environments", path: "/devops/cd/environments", permission: "pipeline:read", exact: true },
             pipelineBase
               ? { label: "Deployment Strategies", path: `${pipelineBase}/strategies`, permission: "pipeline:read", exact: true }
-              : { label: "Deployment Strategies", unavailableReason: "Select a pipeline first" },
+              : { label: "Deployment Strategies", path: "/devops/cd/strategies", permission: "pipeline:read", exact: true },
           ],
         },
         { label: "Deployments", icon: Rocket, path: "/devops/deployments", exact: true },
         { label: "Approvals & Promotions", icon: PackageCheck, path: "/devops/releases", exact: true },
-        { label: "QA Environment / QAOps", icon: Boxes, path: "/devops/qa-environment", exact: true },
+        { label: "Performance & Load Testing", icon: Boxes, path: "/devops/performance-testing", exact: true },
       ],
     },
     {
       label: "INFRASTRUCTURE",
       entries: [
         { label: "Cloud Resources", icon: Cloud, path: "/devops/infrastructure", exact: true },
-        { label: "Execution Runners", icon: ServerCog, unavailableReason: "Runner management is not connected" },
+        { label: "Execution Runners", icon: ServerCog, path: "/devops/execution-runners", permission: "pipeline:execute", exact: true },
         { label: "Registries & Databases", icon: Database, unavailableReason: "Resource inventory is not connected" },
       ],
     },

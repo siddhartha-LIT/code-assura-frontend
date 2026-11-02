@@ -41,7 +41,7 @@ const messageFor = (error: unknown) => {
 
 const authLabel = (method: AzureAuthenticationMethod) => ({
   managed_identity: "Managed identity",
-  workload_identity: "Workload identity federation",
+  workload_identity: "Workload identity / service principal",
   azure_cli: "Local Azure CLI",
 }[method]);
 
@@ -54,6 +54,7 @@ interface Inventory {
   registries: AzureResource[];
   apps: AzureResource[];
   environments: AzureResource[];
+  jobs: AzureResource[];
 }
 
 const EMPTY_INVENTORY: Inventory = {
@@ -61,6 +62,7 @@ const EMPTY_INVENTORY: Inventory = {
   registries: [],
   apps: [],
   environments: [],
+  jobs: [],
 };
 
 const AzureCloudConnections = () => {
@@ -89,13 +91,14 @@ const AzureCloudConnections = () => {
     setInventoryLoading(true);
     setError("");
     try {
-      const [resourceGroups, registries, apps, environments] = await Promise.all([
+      const [resourceGroups, registries, apps, environments, jobs] = await Promise.all([
         api.listAzureResources(connectionId, "resource-groups", selectedSubscription),
         api.listAzureResources(connectionId, "registries", selectedSubscription),
         api.listAzureResources(connectionId, "container-apps", selectedSubscription),
         api.listAzureResources(connectionId, "container-app-environments", selectedSubscription),
+        api.listAzureResources(connectionId, "container-app-jobs", selectedSubscription),
       ]);
-      setInventory({ resourceGroups, registries, apps, environments });
+      setInventory({ resourceGroups, registries, apps, environments, jobs });
     } catch (requestError) {
       setInventory(EMPTY_INVENTORY);
       setError(messageFor(requestError));
@@ -252,6 +255,7 @@ const AzureCloudConnections = () => {
     { title: "Container registries", icon: Database, items: inventory.registries },
     { title: "Container Apps environments", icon: Boxes, items: inventory.environments },
     { title: "Container Apps", icon: Server, items: inventory.apps },
+    { title: "Container Apps jobs", icon: Server, items: inventory.jobs },
   ], [inventory]);
 
   return (
@@ -335,7 +339,7 @@ const AzureCloudConnections = () => {
         </div>
       )}
 
-      {formOpen && <div className="azure-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}><form className="azure-dialog" onSubmit={(event) => void submit(event)}><header><div><span>{editingId ? "EDIT CONNECTION" : "NEW CONNECTION"}</span><h2>{editingId ? "Update Azure connection" : "Connect Microsoft Azure"}</h2></div><button type="button" onClick={() => setFormOpen(false)} aria-label="Close"><X size={18} /></button></header><p>Use a dedicated workload identity. No Azure client secret is accepted by this form.</p><div className="azure-form-grid"><label>Connection name<input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Production Azure" /></label><label>Authentication method<select value={form.authentication_method} onChange={(event) => setForm({ ...form, authentication_method: event.target.value as AzureAuthenticationMethod })}><option value="workload_identity">Workload identity federation</option><option value="managed_identity">Managed identity</option><option value="azure_cli">Local Azure CLI (development only)</option></select></label><label>Tenant ID<input required maxLength={64} value={form.tenant_id} onChange={(event) => setForm({ ...form, tenant_id: event.target.value })} placeholder="00000000-0000-0000-0000-000000000000" /></label><label>Client ID<input required={form.authentication_method !== "azure_cli"} disabled={form.authentication_method === "azure_cli"} maxLength={64} value={form.client_id ?? ""} onChange={(event) => setForm({ ...form, client_id: event.target.value })} placeholder="Managed identity application ID" /></label><label className="wide">Default subscription ID <small>Optional</small><input maxLength={64} value={form.default_subscription_id ?? ""} onChange={(event) => setForm({ ...form, default_subscription_id: event.target.value })} placeholder="Select after validation or enter a known subscription" /></label></div><footer><button className="azure-button secondary" type="button" onClick={() => setFormOpen(false)}>Cancel</button><button className="azure-button" type="submit" disabled={busyAction === "save"}>{busyAction === "save" ? "Saving…" : editingId ? "Save changes" : "Add connection"}</button></footer></form></div>}
+      {formOpen && <div className="azure-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormOpen(false); }}><form className="azure-dialog" onSubmit={(event) => void submit(event)}><header><div><span>{editingId ? "EDIT CONNECTION" : "NEW CONNECTION"}</span><h2>{editingId ? "Update Azure connection" : "Connect Microsoft Azure"}</h2></div><button type="button" onClick={() => setFormOpen(false)} aria-label="Close"><X size={18} /></button></header><p>Secrets stay in the server Docker secret store and are never accepted by this form.</p><div className="azure-form-grid"><label>Connection name<input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Production Azure" /></label><label>Authentication method<select value={form.authentication_method} onChange={(event) => setForm({ ...form, authentication_method: event.target.value as AzureAuthenticationMethod })}><option value="workload_identity">Workload identity / service principal</option><option value="managed_identity">Managed identity</option><option value="azure_cli">Local Azure CLI (development only)</option></select></label><label>Tenant ID<input required maxLength={64} value={form.tenant_id} onChange={(event) => setForm({ ...form, tenant_id: event.target.value })} placeholder="00000000-0000-0000-0000-000000000000" /></label><label>Client ID<input required={form.authentication_method !== "azure_cli"} disabled={form.authentication_method === "azure_cli"} maxLength={64} value={form.client_id ?? ""} onChange={(event) => setForm({ ...form, client_id: event.target.value })} placeholder="Application or managed identity client ID" /></label><label className="wide">Default subscription ID <small>Optional</small><input maxLength={64} value={form.default_subscription_id ?? ""} onChange={(event) => setForm({ ...form, default_subscription_id: event.target.value })} placeholder="Select after validation or enter a known subscription" /></label></div><footer><button className="azure-button secondary" type="button" onClick={() => setFormOpen(false)}>Cancel</button><button className="azure-button" type="submit" disabled={busyAction === "save"}>{busyAction === "save" ? "Saving…" : editingId ? "Save changes" : "Add connection"}</button></footer></form></div>}
     </div>
   );
 };

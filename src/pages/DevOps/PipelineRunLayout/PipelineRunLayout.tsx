@@ -5,6 +5,7 @@ import {
   Home,
   Play,
   RefreshCw,
+  Square,
 } from "lucide-react";
 
 import {
@@ -32,6 +33,26 @@ type PipelineOption = PipelineSummary & {
   defaultBranch?: string;
   configuredBranch?: string;
   repositoryId?: string;
+};
+
+const CD_STAGE_IDS = new Set([
+  "deployment_precheck",
+  "migration_precheck",
+  "run_migration_job",
+  "migration_verification",
+  "deploy_application",
+  "revision_verification",
+  "deployment_status_validation",
+  "health_check",
+  "approval_gate",
+  "promotion_readiness",
+]);
+
+const deliveryState = (run: Run) => {
+  const stages = run.stages.filter((stage) => CD_STAGE_IDS.has(stage.stage_definition_id));
+  const started = stages.some((stage) => !["PENDING", "SKIPPED"].includes(stage.status));
+  const active = stages.some((stage) => ["PENDING", "QUEUED", "RUNNING", "WAITING_APPROVAL"].includes(stage.status));
+  return { started, active };
 };
 
 const mergeIncrementalLogs = (
@@ -92,12 +113,14 @@ const PipelineRunLayout = () => {
   const [runError, setRunError] = useState("");
   const [runActionError, setRunActionError] = useState("");
   const [isStartingRun, setIsStartingRun] = useState(false);
+  const [isCancellingRun, setIsCancellingRun] = useState(false);
   const autoExecutionStarted = useRef(false);
   const [runLogRecords, setRunLogRecords] = useState<RunLogRecord[]>([]);
   const scopeCursors = useRef<Map<string, number>>(new Map());
   const scopeLogRecords = useRef<Map<string, Map<string, RunLogRecord>>>(new Map());
   const activeLogScope = useRef<{ stageRunId?: string; stepRunId?: string }>({});
   const pollInProgress = useRef(false);
+  const deliveryHandoffDeadline = useRef(0);
 
   const scopeKey = (stageRunId?: string, stepRunId?: string) =>
     stepRunId ? `step:${stepRunId}` : stageRunId ? `stage:${stageRunId}` : "run";
@@ -176,6 +199,7 @@ const PipelineRunLayout = () => {
     scopeCursors.current.clear();
     scopeLogRecords.current.clear();
     activeLogScope.current = {};
+    deliveryHandoffDeadline.current = 0;
     // Reset accumulated records when the route selects a different run.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRunLogRecords([]);
@@ -234,11 +258,30 @@ const PipelineRunLayout = () => {
 
   const activeRunId = run?.id;
   const activeRunStatus = run?.status;
+  const activeRunTrigger = run?.trigger_type;
   useEffect(() => {
+    if (
+      run &&
+      run.trigger_type === "MANUAL_CICD" &&
+      TERMINAL_STATUSES.includes(run.status) &&
+      !deliveryState(run).started &&
+      deliveryHandoffDeadline.current === 0
+    ) {
+      deliveryHandoffDeadline.current = Date.now() + 60_000;
+    }
+    const shouldPoll = (candidate: Run) => {
+      if (!TERMINAL_STATUSES.includes(candidate.status)) return true;
+      if (candidate.trigger_type !== "MANUAL_CICD") return false;
+      const delivery = deliveryState(candidate);
+      return delivery.active || (
+        !delivery.started && Date.now() < deliveryHandoffDeadline.current
+      );
+    };
     if (
       !activeRunId ||
       !activeRunStatus ||
-      TERMINAL_STATUSES.includes(activeRunStatus)
+      !run ||
+      !shouldPoll(run)
     ) return;
     const interval = window.setInterval(() => {
       if (pollInProgress.current) return;
@@ -246,7 +289,7 @@ const PipelineRunLayout = () => {
       void fetchRunSnapshot(activeRunId)
         .then((latestRun) => {
           setRun(latestRun);
-          if (TERMINAL_STATUSES.includes(latestRun.status)) {
+          if (!shouldPoll(latestRun)) {
             window.clearInterval(interval);
           }
         })
@@ -256,7 +299,7 @@ const PipelineRunLayout = () => {
         .finally(() => { pollInProgress.current = false; });
     }, 1500);
     return () => window.clearInterval(interval);
-  }, [activeRunId, activeRunStatus]);
+  }, [activeRunId, activeRunStatus, activeRunTrigger, run]);
 
   const startPipelineRun = async (pipeline: PipelineOption) => {
     if (!pipeline.repositoryId || isStartingRun) return;
@@ -272,6 +315,21 @@ const PipelineRunLayout = () => {
       setRunActionError(error instanceof Error ? error.message : "Unable to start a pipeline run.");
     } finally {
       setIsStartingRun(false);
+    }
+  };
+
+  const cancelPipelineRun = async () => {
+    if (!run || TERMINAL_STATUSES.includes(run.status) || isCancellingRun) return;
+    setIsCancellingRun(true);
+    setRunActionError("");
+    try {
+      const job = await api.getRunExecutionJob(run.id);
+      await api.cancelExecutionJob(job.id);
+      await refreshRun();
+    } catch (error) {
+      setRunActionError(error instanceof Error ? error.message : "Unable to cancel this pipeline run.");
+    } finally {
+      setIsCancellingRun(false);
     }
   };
 
@@ -480,20 +538,27 @@ const PipelineRunLayout = () => {
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            className="pipeline-run-run-button"
-            onClick={() => currentPipeline && void startPipelineRun(currentPipeline)}
-            disabled={isLoadingRun || isStartingRun || !currentPipeline?.repositoryId}
-          >
-            <Play
-              size={13}
-              strokeWidth={2.2}
-              fill="currentColor"
-            />
-
-            <span>{isStartingRun ? "Starting..." : "Run Pipeline"}</span>
-          </button>
+          {run && !TERMINAL_STATUSES.includes(run.status) ? (
+            <button
+              type="button"
+              className="pipeline-run-cancel-button"
+              onClick={() => void cancelPipelineRun()}
+              disabled={isCancellingRun}
+            >
+              <Square size={12} fill="currentColor" />
+              <span>{isCancellingRun ? "Cancelling..." : "Cancel Pipeline"}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="pipeline-run-run-button"
+              onClick={() => currentPipeline && void startPipelineRun(currentPipeline)}
+              disabled={isLoadingRun || isStartingRun || !currentPipeline?.repositoryId}
+            >
+              <Play size={13} strokeWidth={2.2} fill="currentColor" />
+              <span>{isStartingRun ? "Starting..." : "Run Pipeline"}</span>
+            </button>
+          )}
         </div>
         {runActionError && <p role="alert" className="pipeline-api-error">{runActionError}</p>}
       </div>

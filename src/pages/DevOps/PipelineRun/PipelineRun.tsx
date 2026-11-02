@@ -24,10 +24,10 @@ import {
 import heartCrackIcon from "../../../assets/logo/heart-crack.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { ExecutionStatus, Release, ResolvedDefinition, RunArtifact, RunLogRecord, StageRun, StepRun } from "../../../api/types";
+import type { DeploymentEnvironment, ExecutionStatus, ProjectCDConfiguration, ProjectDeployment, ProjectReleaseBundle, Release, ResolvedDefinition, RunArtifact, RunLogRecord, StageRun, StepRun } from "../../../api/types";
 import type { PipelineRunOutletContext } from "../PipelineRunLayout/PipelineRunLayout";
 
 import runningStepIcon from "../../../assets/pipeline/running-step.svg";
@@ -505,6 +505,8 @@ const getStageReport = (stage: PipelineStage) => {
 };
 
 const PipelineRun = () => {
+  const navigate = useNavigate();
+  const { projectId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("logs");
   const [copyStatus, setCopyStatus] = useState<"idle" | "success" | "error">("idle");
@@ -512,6 +514,8 @@ const PipelineRun = () => {
   const [logLevel, setLogLevel] = useState("all");
   const [logStep, setLogStep] = useState("all");
   const [showFullLogs, setShowFullLogs] = useState(false);
+  const [retryingStageId, setRetryingStageId] = useState("");
+  const [retryError, setRetryError] = useState("");
   const [logFollowState, setLogFollowState] = useState({ stageId: "", following: true });
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [reportState, setReportState] = useState<{
@@ -534,6 +538,11 @@ const PipelineRun = () => {
     error: string;
     items: Release[];
   }>({ runId: "", loading: false, error: "", items: [] });
+  const [deliveryRecords, setDeliveryRecords] = useState<{
+    configurations: ProjectCDConfiguration[];
+    bundles: ProjectReleaseBundle[];
+    deployments: ProjectDeployment[];
+  }>({ configurations: [], bundles: [], deployments: [] });
   const logContainerRef = useRef<HTMLDivElement | null>(null);
   const logFollowingRef = useRef(true);
   const previousLogStageId = useRef<string | null>(null);
@@ -549,7 +558,10 @@ const PipelineRun = () => {
     loadCompleteLogs,
   } = useOutletContext<PipelineRunOutletContext>();
   const currentRunId = run?.id;
-  const runIsActive = Boolean(run && !TERMINAL_STATUSES.includes(run.status));
+  const runIsActive = Boolean(run && (
+    !TERMINAL_STATUSES.includes(run.status) ||
+    run.stages.some((stage) => stage.status === "RUNNING")
+  ));
   const stages = useMemo(
     () => run?.stages.map((stage) => mapStage(stage, currentTime)) ?? [],
     [currentTime, run],
@@ -584,6 +596,20 @@ const PipelineRun = () => {
       });
     return () => { active = false; };
   }, [currentRunId, run?.status]);
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    const load = () => Promise.all([
+      api.listProjectCDConfigurations(projectId),
+      api.listProjectReleaseBundles(projectId),
+      api.listProjectDeployments(projectId),
+    ]).then(([configurations, bundles, deployments]) => {
+      if (active) setDeliveryRecords({ configurations, bundles, deployments });
+    }).catch(() => undefined);
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [projectId]);
   const stageGroups = useMemo(() => {
     const groups = resolvedDefinition?.groups ?? [];
     if (!groups.length) return [{ id: "pipeline", name: "Pipeline", stages }];
@@ -602,17 +628,99 @@ const PipelineRun = () => {
       }))
       .filter((group) => group.stages.length > 0);
   }, [resolvedDefinition, stages]);
-  const cdStageGroups = useMemo(() => stageGroups.filter((group) =>
+  const baseCdStageGroups = useMemo(() => stageGroups.filter((group) =>
     isDeliveryLabel(group.name) || isDeliveryLabel(group.id)
   ), [stageGroups]);
   const ciStageGroups = useMemo(() => stageGroups.filter((group) =>
     !isDeliveryLabel(group.name) && !isDeliveryLabel(group.id)
   ), [stageGroups]);
-  const allStages = stages;
+  const environmentCdStageGroups = useMemo(() => {
+    const releaseId = releaseState.items[0]?.id;
+    const bundle = releaseId
+      ? deliveryRecords.bundles.find((item) => item.items.some((entry) => entry.release_id === releaseId))
+      : undefined;
+    const chainDeployments = bundle
+      ? deliveryRecords.deployments.filter((item) => item.bundle_id === bundle.id)
+      : [];
+    const configuration = deliveryRecords.configurations.find((item) =>
+      chainDeployments.some((deployment) => deployment.configuration_id === item.id))
+      ?? deliveryRecords.configurations[0];
+    if (!configuration) return [];
+    const label = (environment: DeploymentEnvironment) =>
+      environment === "pre_prod" ? "PRE-PROD" : environment.toUpperCase();
+    const statusFor = (deployment?: ProjectDeployment): PipelineStage["status"] => {
+      if (!deployment || deployment.status === "BLOCKED" || deployment.status === "PENDING") return "Pending";
+      if (deployment.status === "RUNNING") return "Running";
+      if (deployment.status === "SUCCEEDED" || deployment.status === "SIMULATED") return "Passed";
+      if (deployment.status === "CANCELLED") return "Skipped";
+      return "Failed";
+    };
+    const stage = (
+      environment: DeploymentEnvironment,
+      group: "deploy" | "gate",
+      name: string,
+      index: number,
+      deployment?: ProjectDeployment,
+    ): PipelineStage => {
+      const status = statusFor(deployment);
+      const start = deployment?.created_at ?? null;
+      const finish = deployment && ["SUCCEEDED", "FAILED", "PARTIALLY_DEPLOYED", "CANCELLED", "SIMULATED"].includes(deployment.status)
+        ? deployment.updated_at : null;
+      const seconds = start && finish
+        ? Math.max(0, (Date.parse(finish) - Date.parse(start)) / 1000) : 0;
+      const evidence = deployment
+        ? [
+            ...deployment.component_records.flatMap((record) => Array.isArray(record.events) ? record.events.map(String) : []),
+            ...deployment.migration_records.flatMap((record) => Array.isArray(record.log_entries) ? record.log_entries.map((entry) => String((entry as Record<string, unknown>).content ?? "")) : []),
+            ...deployment.blockers,
+          ].filter(Boolean).join("\n")
+        : `Waiting for ${label(environment)} promotion`;
+      const id = `${environment}-${group}-${index}`;
+      return {
+        id,
+        runId: currentRunId ?? "",
+        name,
+        completed: status === "Passed" ? 1 : 0,
+        total: 1,
+        status,
+        duration: formatDuration(seconds),
+        startedAt: start,
+        finishedAt: finish,
+        elapsedSeconds: seconds,
+        icon: getRunStageIcon(name),
+        steps: [{
+          id: `${id}-step`, name, status: status.toLowerCase() as StepVisualStatus,
+          duration: formatDuration(seconds), stdout: evidence, stderr: status === "Failed" ? evidence : "",
+          startedAt: start, finishedAt: finish, elapsedSeconds: seconds,
+        }],
+      };
+    };
+    return configuration.environments.filter((environment) => environment !== "dev").flatMap((environment) => {
+      const deployment = chainDeployments.find((item) => item.environment === environment);
+      const deployNames = ["Deployment Precheck", "Migration Precheck", "Run Migration Job", "Verify Migration", "Deploy Immutable Image"];
+      const gateNames = ["Verify ACA Revision", "Validate Deployment", "Health & Smoke Tests", "Approval Gate", "Promotion Readiness"];
+      return [
+        { id: environment, name: label(environment), stages: deployNames.map((name, index) => stage(environment, "deploy", name, index, deployment)) },
+        { id: `${environment}_gate`, name: `${label(environment)} GATE`, stages: gateNames.map((name, index) => stage(environment, "gate", name, index, deployment)) },
+      ];
+    });
+  }, [currentRunId, deliveryRecords, releaseState.items]);
+  const cdStageGroups = useMemo(
+    () => [...baseCdStageGroups, ...environmentCdStageGroups],
+    [baseCdStageGroups, environmentCdStageGroups],
+  );
+  const allStageGroups = useMemo(
+    () => [...stageGroups, ...environmentCdStageGroups],
+    [environmentCdStageGroups, stageGroups],
+  );
+  const allStages = useMemo(
+    () => allStageGroups.flatMap((group) => group.stages),
+    [allStageGroups],
+  );
 
   const selectedGroupId = searchParams.get("group");
   const selectedGroup = selectedGroupId
-    ? stageGroups.find((group) => group.id === selectedGroupId)
+    ? allStageGroups.find((group) => group.id === selectedGroupId)
     : undefined;
   const selectedStageId = searchParams.get("stage");
   const selectedStageFromUrl = (selectedGroup?.stages ?? allStages).find(
@@ -864,6 +972,21 @@ const PipelineRun = () => {
     logFollowingRef.current = true;
     setLogFollowState({ stageId: selectedStageKey, following: true });
     container.scrollTop = container.scrollHeight;
+  };
+
+  const retryStage = async (stage: PipelineStage) => {
+    const stageId = getStageId(stage);
+    if (stage.status !== "Failed" || retryingStageId) return;
+    setRetryingStageId(stageId);
+    setRetryError("");
+    try {
+      const retry = await api.retryStage(run.id, stageId);
+      navigate(`/devops/projects/${projectId}/pipelines/${run.pipeline_id}/runs/${retry.id}`);
+    } catch (error) {
+      setRetryError(error instanceof Error ? error.message : "Unable to retry this stage.");
+    } finally {
+      setRetryingStageId("");
+    }
   };
 
   const renderStage = (
@@ -1284,9 +1407,13 @@ const PipelineRun = () => {
                     Jump to latest
                   </button>
                 )}
-              <button type="button">
+              <button
+                type="button"
+                onClick={() => void retryStage(stage)}
+                disabled={stage.status !== "Failed" || Boolean(retryingStageId)}
+              >
                 <RefreshCw size={13} />
-                Retry stage
+                {retryingStageId === getStageId(stage) ? "Retrying..." : "Retry stage"}
               </button>
               <button type="button" onClick={downloadLogs}>
                 <Download size={13} />
@@ -1298,6 +1425,7 @@ const PipelineRun = () => {
               </button>
             </div>
           </div>
+          {retryError && <p role="alert" className="pipeline-api-error">{retryError}</p>}
 
           {activeTab === "logs" && <div className="stage-details-filter-row">
             <label className="stage-details-search">

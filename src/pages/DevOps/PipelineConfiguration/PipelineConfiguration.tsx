@@ -5,7 +5,9 @@ import {
   Check,
   ChevronDown,
   CircleCheck,
+  CircleX,
   Clock3,
+  Database,
   Globe,
   GitBranch,
   GitPullRequest,
@@ -263,7 +265,7 @@ const CDConfiguration = ({
         setAzureConnection(target.azure_connection_id);
         const selectedConnection = connections.items.find((item) => item.id === target.azure_connection_id);
         if (selectedConnection) {
-          setAuthenticationMethod(selectedConnection.authentication_method === "managed_identity" ? "Managed Identity" : selectedConnection.authentication_method === "workload_identity" ? "Workload Identity / OIDC" : "Local Azure CLI");
+          setAuthenticationMethod(selectedConnection.authentication_method === "managed_identity" ? "Managed Identity" : selectedConnection.authentication_method === "workload_identity" ? "Workload Identity / Service Principal" : "Local Azure CLI");
         }
         setSubscription(target.subscription_id);
         setResourceGroup(target.resource_group);
@@ -298,7 +300,7 @@ const CDConfiguration = ({
     setSubscription("");
     setAzureValidated(false);
     const selected = azureConnections.find((item) => item.id === value);
-    setAuthenticationMethod(selected?.authentication_method === "managed_identity" ? "Managed Identity" : selected?.authentication_method === "workload_identity" ? "Workload Identity / OIDC" : selected ? "Local Azure CLI" : "");
+    setAuthenticationMethod(selected?.authentication_method === "managed_identity" ? "Managed Identity" : selected?.authentication_method === "workload_identity" ? "Workload Identity / Service Principal" : selected ? "Local Azure CLI" : "");
   };
 
   useEffect(() => {
@@ -1883,7 +1885,17 @@ const PipelineConfiguration = () => {
   const [componentOptions, setComponentOptions] = useState<ComponentOptions | null>(null);
   const [savedComponent, setSavedComponent] = useState<Component | null>(null);
   const [pipelineDetails, setPipelineDetails] = useState<Pipeline | null>(null);
-  const componentType: ComponentType = "backend";
+  const [ciAzureConnections, setCiAzureConnections] = useState<AzureConnection[]>([]);
+  const [ciAzureConnectionId, setCiAzureConnectionId] = useState("");
+  const [ciSubscriptions, setCiSubscriptions] = useState<AzureResource[]>([]);
+  const [ciSubscriptionId, setCiSubscriptionId] = useState("");
+  const [ciResourceGroups, setCiResourceGroups] = useState<AzureResource[]>([]);
+  const [ciResourceGroup, setCiResourceGroup] = useState("");
+  const [ciRegistries, setCiRegistries] = useState<AzureResource[]>([]);
+  const [ciRegistryResourceId, setCiRegistryResourceId] = useState("");
+  const [ciImageRepository, setCiImageRepository] = useState("");
+  const [ciPublishMode, setCiPublishMode] = useState<"acr_task" | "local_docker">("acr_task");
+  const [componentType, setComponentType] = useState<ComponentType>("backend");
   const [language, setLanguage] = useState<ComponentLanguage>("python");
   const [framework, setFramework] = useState<ComponentFramework | "">("");
   const [database, setDatabase] = useState<DatabaseType>("PostgreSQL");
@@ -1916,7 +1928,8 @@ const PipelineConfiguration = () => {
     useState("");
 
   const [validationState, setValidationState] =
-    useState<"idle" | "validating" | "success">("idle");
+    useState<"idle" | "validating" | "success" | "rejected">("idle");
+  const [validationMessage, setValidationMessage] = useState("");
 
   const [selectedTrigger, setSelectedTrigger] = useState<TriggerType | "">("");
   const [selectedBranch, setSelectedBranch] = useState("");
@@ -1944,6 +1957,9 @@ const PipelineConfiguration = () => {
 
   useEffect(() => {
     if (configurationMode !== "ci") return;
+    api.listAzureConnections(0, 100)
+      .then((page) => setCiAzureConnections(page.items.filter((item) => item.status === "connected")))
+      .catch(() => setCiAzureConnections([]));
     api.componentOptions()
       .then((options) => {
         setComponentOptions(options);
@@ -1959,7 +1975,7 @@ const PipelineConfiguration = () => {
       .catch((error: unknown) => {
         setApiError(error instanceof Error ? error.message : "Unable to load component options.");
       });
-  }, []);
+  }, [configurationMode]);
 
   useEffect(() => {
     if (configurationMode !== "ci" || !pipelineId) return;
@@ -1972,7 +1988,17 @@ const PipelineConfiguration = () => {
       .then(([pipeline, components]) => {
         if (!active) return;
         setPipelineDetails(pipeline);
-        setSavedComponent(components[0] ?? null);
+        const component = components.at(-1) ?? null;
+        setSavedComponent(component);
+        if (component) {
+          setComponentType(component.component);
+          setLanguage(component.language);
+          setFramework(component.framework);
+          setDatabase(component.database);
+          setMigrationTool(component.migration_tool);
+          setLanguageVersion(component.language_version);
+          setDockerfileDirectory(component.dockerfile_directory);
+        }
       })
       .catch((error: unknown) => {
         if (active) setApiError(error instanceof Error ? error.message : "Unable to load pipeline configuration.");
@@ -1995,13 +2021,56 @@ const PipelineConfiguration = () => {
         setSavedCredentialId(existingRepository.credential_id);
         setRepositoryCredential(existingRepository.credential_id);
         setValidationState("success");
+        setValidationMessage("Connection validated successfully. Repository accessible.");
       })
       .catch((error: unknown) => {
         if (active) setApiError(error instanceof Error ? error.message : "Unable to load repositories.");
       });
 
     return () => { active = false; };
-  }, [pipelineId]);
+  }, [configurationMode, pipelineId]);
+
+  useEffect(() => {
+    if (configurationMode !== "ci" || !projectId || !savedComponent) return;
+    api.listComponentRegistryBindings(projectId)
+      .then((bindings) => {
+        const binding = bindings.find((item) => item.component_id === savedComponent.id);
+        if (!binding) return;
+        setCiAzureConnectionId(binding.azure_connection_id);
+        setCiSubscriptionId(binding.subscription_id);
+        setCiResourceGroup(binding.resource_group);
+        setCiRegistryResourceId(binding.registry_resource_id);
+        setCiImageRepository(binding.image_repository);
+        setCiPublishMode(binding.publish_mode);
+      })
+      .catch(() => undefined);
+  }, [configurationMode, projectId, savedComponent]);
+
+  useEffect(() => {
+    if (!ciAzureConnectionId) return;
+    api.listAzureSubscriptions(ciAzureConnectionId)
+      .then((items) => setCiSubscriptions(items))
+      .catch((error: Error) => {
+        setCiSubscriptions([]);
+        setApiError(error.message || "Unable to discover Azure subscriptions.");
+      });
+  }, [ciAzureConnectionId]);
+
+  useEffect(() => {
+    if (!ciAzureConnectionId || !ciSubscriptionId) return;
+    Promise.all([
+      api.listAzureResources(ciAzureConnectionId, "resource-groups", ciSubscriptionId),
+      api.listAzureResources(ciAzureConnectionId, "registries", ciSubscriptionId),
+    ]).then(([groups, registries]) => {
+      setApiError("");
+      setCiResourceGroups(groups);
+      setCiRegistries(registries);
+    }).catch((error: Error) => {
+      setCiResourceGroups([]);
+      setCiRegistries([]);
+      setApiError(error.message || "Unable to discover Azure registry resources.");
+    });
+  }, [ciAzureConnectionId, ciSubscriptionId]);
 
   useEffect(() => {
     if (!repository) return;
@@ -2061,7 +2130,7 @@ const PipelineConfiguration = () => {
       });
 
     return () => { active = false; };
-  }, [configurationMode, currentStep, pipelineId, repository?.id]);
+  }, [configurationMode, currentStep, pipelineId, repository?.id, repository?.default_branch]);
 
   const handleSaveAndNext = () => {
     void saveCurrentStep();
@@ -2084,58 +2153,55 @@ const PipelineConfiguration = () => {
         if (dockerfileDirectoryError) {
           throw new Error(dockerfileDirectoryError);
         }
-        const createdComponent = await api.createComponent({
-          pipeline_id: pipelineId,
-          component: componentType,
-          language,
-          framework,
-          artifact_type: componentOptions.artifact_types[0],
-          database,
-          migration_tool: migrationTool,
-          language_version: languageVersion,
-          dockerfile_directory: normalizedDockerfileDirectory,
-        });
+        const configurationChanged = !savedComponent
+          || savedComponent.component !== componentType
+          || savedComponent.language !== language
+          || savedComponent.framework !== framework
+          || savedComponent.database !== database
+          || savedComponent.migration_tool !== migrationTool
+          || savedComponent.language_version !== languageVersion
+          || savedComponent.dockerfile_directory !== normalizedDockerfileDirectory;
+        const createdComponent = configurationChanged
+          ? await api.createComponent({
+            pipeline_id: pipelineId,
+            component: componentType,
+            language,
+            framework,
+            artifact_type: componentOptions.artifact_types[0],
+            database,
+            migration_tool: migrationTool,
+            language_version: languageVersion,
+            dockerfile_directory: normalizedDockerfileDirectory,
+          })
+          : savedComponent;
         setSavedComponent(createdComponent);
+        if (ciRegistryResourceId) {
+          if (!projectId || !ciAzureConnectionId || !ciSubscriptionId || !ciResourceGroup || !ciImageRepository.trim()) {
+            throw new Error("Complete every registry field or clear the optional registry selection.");
+          }
+          const registry = ciRegistries.find((item) => item.id === ciRegistryResourceId);
+          const loginServer = String(registry?.properties.loginServer ?? "").trim();
+          if (!loginServer) throw new Error("The selected registry did not return an Azure login server.");
+          await api.saveComponentRegistryBinding(projectId, createdComponent.id, {
+            component_id: createdComponent.id,
+            pipeline_id: pipelineId,
+            azure_connection_id: ciAzureConnectionId,
+            subscription_id: ciSubscriptionId,
+            resource_group: ciResourceGroup,
+            registry_resource_id: ciRegistryResourceId,
+            login_server: loginServer,
+            image_repository: ciImageRepository.trim().toLowerCase(),
+            publish_mode: ciPublishMode,
+          });
+        }
         setCurrentStep(2);
         return;
       }
 
       if (currentStep === 2) {
-        if (!savedCredentialId && (!credentialId.trim() || !username.trim() || !password)) {
-          throw new Error("Enter a credential name, GitHub username, and personal access token, or select an existing credential.");
+        if (validationState !== "success" || !repository) {
+          throw new Error("Validate the repository URL with the selected GitHub credential before continuing.");
         }
-        if (!repositoryUrl.trim()) {
-          throw new Error("Enter the GitHub repository HTTPS URL.");
-        }
-
-        let selectedCredentialId = savedCredentialId;
-        if (!selectedCredentialId) {
-          const credential = await api.createCredential(pipelineId, {
-            credential_name: credentialId.trim(),
-            provider: "github",
-            username: username.trim(),
-            pat_token: password,
-            description: credentialDescription.trim(),
-            username_is_secret: usernameIsSecret,
-          });
-          selectedCredentialId = credential.id;
-          setSavedCredentialId(credential.id);
-          setCredentials((items) => [...items, credential]);
-          setRepositoryCredential(credential.id);
-          setPassword("");
-        }
-
-        let connectedRepository = repository;
-        if (!connectedRepository) {
-          connectedRepository = await api.createRepository(pipelineId, {
-            provider: "github",
-            credential_id: selectedCredentialId,
-            repository_url: repositoryUrl.trim(),
-          });
-          setRepository(connectedRepository);
-          setRepositoryUrl(connectedRepository.repository_url);
-        }
-
         setCurrentStep(3);
         return;
       }
@@ -2204,21 +2270,63 @@ const PipelineConfiguration = () => {
   };
 
   const handleValidateRepository = async () => {
+    if (!pipelineId) {
+      setValidationState("rejected");
+      setValidationMessage("Pipeline information is missing. Return to the pipeline and reopen configuration.");
+      return;
+    }
     if (!repositoryUrl.trim()) {
-      setApiError("Enter the GitHub repository HTTPS URL before validating.");
+      setValidationState("rejected");
+      setValidationMessage("Enter the GitHub repository HTTPS URL before validating.");
       return;
     }
     setApiError("");
+    setValidationMessage("");
     setValidationState("validating");
     try {
-      const parsedUrl = new URL(repositoryUrl.trim());
+      const normalizedUrl = repositoryUrl.trim();
+      const parsedUrl = new URL(normalizedUrl);
       if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "github.com" || parsedUrl.port || parsedUrl.search || parsedUrl.hash || !/^\/[^/]+\/[^/]+\/?$/.test(parsedUrl.pathname.replace(/\.git$/, ""))) {
         throw new Error("Use an https://github.com/owner/repository URL without query strings or fragments.");
       }
+
+      let selectedCredentialId = savedCredentialId;
+      if (!selectedCredentialId) {
+        if (!credentialId.trim() || !username.trim() || !password) {
+          throw new Error("Select a saved GitHub PAT or add a credential before validating.");
+        }
+        const credential = await api.createCredential(pipelineId, {
+          credential_name: credentialId.trim(),
+          provider: "github",
+          username: username.trim(),
+          pat_token: password,
+          description: credentialDescription.trim(),
+          username_is_secret: usernameIsSecret,
+        });
+        selectedCredentialId = credential.id;
+        setSavedCredentialId(credential.id);
+        setCredentials((items) => [...items, credential]);
+        setRepositoryCredential(credential.credential_name);
+        setPassword("");
+      }
+
+      let validatedRepository = repository;
+      if (validatedRepository && validatedRepository.repository_url === normalizedUrl && validatedRepository.credential_id === selectedCredentialId) {
+        await api.listBranches(validatedRepository.id);
+      } else {
+        validatedRepository = await api.createRepository(pipelineId, {
+          provider: "github",
+          credential_id: selectedCredentialId,
+          repository_url: normalizedUrl,
+        });
+      }
+      setRepository(validatedRepository);
+      setRepositoryUrl(validatedRepository.repository_url);
       setValidationState("success");
+      setValidationMessage("Connection validated successfully. Repository accessible.");
     } catch (error) {
-      setValidationState("idle");
-      setApiError(error instanceof Error ? error.message : "Unable to validate the repository.");
+      setValidationState("rejected");
+      setValidationMessage(error instanceof Error ? error.message : "Repository URL and GitHub credential were rejected.");
     }
   };
 
@@ -2442,6 +2550,7 @@ const PipelineConfiguration = () => {
             STEP 1
         ================================================= */}
         {currentStep === 1 && (
+          <>
           <section className="component-config-card">
 
             <div className="config-card-heading">
@@ -2464,6 +2573,30 @@ const PipelineConfiguration = () => {
             </div>
 
             <div className="component-fields">
+
+              <div className="component-field">
+                <label>
+                  Component Type <span>*</span>
+                </label>
+
+                <div className="select-field">
+                  <Database size={17} />
+                  <select value={componentType} disabled={!componentOptions} onChange={(event) => {
+                    const nextComponent = event.target.value as ComponentType;
+                    const nextLanguage = componentOptions?.languages_by_component[nextComponent][0] ?? "python";
+                    setComponentType(nextComponent);
+                    setLanguage(nextLanguage);
+                    setFramework(componentOptions?.frameworks_by_component[nextComponent][nextLanguage]?.[0] ?? "");
+                    setMigrationTool(componentOptions?.migration_tools_by_language[nextLanguage]?.[0] ?? "Alembic");
+                    setLanguageVersion(componentOptions?.default_language_versions[nextLanguage] ?? "");
+                  }}>
+                    {(componentOptions?.components ?? []).map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
 
               <div className="component-field">
                 <label>
@@ -2523,6 +2656,83 @@ const PipelineConfiguration = () => {
             </div>
 
           </section>
+          <section className="component-config-card">
+            <div className="config-card-heading">
+              <div className="config-step-number"><Cloud size={18} /></div>
+              <div>
+                <h2>Container Registry</h2>
+                <p>Optional for validation-only runs. Full CI requires an authorized component registry binding.</p>
+              </div>
+            </div>
+            <div className="component-fields">
+              <div className="component-field">
+                <label>Azure Connection</label>
+                <div className="select-field">
+                  <select value={ciAzureConnectionId} onChange={(event) => {
+                    setCiAzureConnectionId(event.target.value);
+                    setCiSubscriptionId("");
+                    setCiResourceGroup("");
+                    setCiRegistryResourceId("");
+                  }}>
+                    <option value="">Validation only / configure later</option>
+                    {ciAzureConnections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
+              <div className="component-field">
+                <label>Subscription</label>
+                <div className="select-field">
+                  <select value={ciSubscriptionId} disabled={!ciAzureConnectionId} onChange={(event) => {
+                    setCiSubscriptionId(event.target.value);
+                    setCiResourceGroup("");
+                    setCiRegistryResourceId("");
+                  }}>
+                    <option value="">Select subscription</option>
+                    {ciSubscriptions.map((item) => <option key={item.id} value={item.subscription_id ?? item.id}>{item.name}</option>)}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
+              <div className="component-field">
+                <label>Resource Group</label>
+                <div className="select-field">
+                  <select value={ciResourceGroup} disabled={!ciSubscriptionId} onChange={(event) => setCiResourceGroup(event.target.value)}>
+                    <option value="">Select resource group</option>
+                    {ciResourceGroups.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
+              <div className="component-field">
+                <label>Authorized ACR</label>
+                <div className="select-field">
+                  <select value={ciRegistryResourceId} disabled={!ciSubscriptionId} onChange={(event) => setCiRegistryResourceId(event.target.value)}>
+                    <option value="">Select registry</option>
+                    {ciRegistries.filter((item) => !ciResourceGroup || item.resource_group?.toLowerCase() === ciResourceGroup.toLowerCase()).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
+              <div className="component-field">
+                <label>Image Repository</label>
+                <div className="select-field">
+                  <input value={ciImageRepository} disabled={!ciRegistryResourceId} placeholder="services/vision-backend" onChange={(event) => setCiImageRepository(event.target.value)} />
+                </div>
+              </div>
+              <div className="component-field">
+                <label>Builder / Publisher</label>
+                <div className="select-field">
+                  <select value={ciPublishMode} disabled={!ciRegistryResourceId} onChange={(event) => setCiPublishMode(event.target.value as "acr_task" | "local_docker")}>
+                    <option value="acr_task">Azure ACR Task</option>
+                    <option value="local_docker">Secure Local Docker</option>
+                  </select>
+                  <ChevronDown size={17} />
+                </div>
+              </div>
+            </div>
+          </section>
+          </>
         )}
 
         {/* =================================================
@@ -2603,6 +2813,9 @@ const PipelineConfiguration = () => {
                       const selectedCredential = credentials.find((item) => item.id === selectedId);
                       setSavedCredentialId(selectedId);
                       setRepositoryCredential(selectedCredential?.credential_name ?? "");
+                      setValidationState("idle");
+                      setValidationMessage("");
+                      setRepository(null);
                     }}
                     style={{
                       flex: 1,
@@ -2652,12 +2865,15 @@ const PipelineConfiguration = () => {
                     className={`repository-url-input ${
                       validationState === "success"
                         ? "repository-url-success"
+                        : validationState === "rejected"
+                          ? "repository-url-rejected"
                         : ""
                     }`}
                     value={repositoryUrl}
                     onChange={(event) => {
                       setRepositoryUrl(event.target.value);
                       setValidationState("idle");
+                      setValidationMessage("");
                       setRepository(null);
                       setBranchOptions([]);
                       setSelectedBranch("");
@@ -2671,7 +2887,9 @@ const PipelineConfiguration = () => {
                         ? "validate-button-validating"
                         : validationState === "success"
                           ? "validate-button-success"
-                          : ""
+                          : validationState === "rejected"
+                            ? "validate-button-rejected"
+                            : ""
                     }`}
                     onClick={handleValidateRepository}
                     disabled={!repositoryUrl.trim() || validationState === "validating"}
@@ -2683,9 +2901,18 @@ const PipelineConfiguration = () => {
                     {validationState === "success" && (
                       <Check size={14} />
                     )}
+                    {validationState === "rejected" && (
+                      <X size={14} />
+                    )}
 
                     <span>
-                      Validate
+                      {validationState === "success"
+                        ? "Validated"
+                        : validationState === "rejected"
+                          ? "Rejected"
+                          : validationState === "validating"
+                            ? "Validating"
+                            : "Validate"}
                     </span>
                   </button>
 
@@ -2696,7 +2923,7 @@ const PipelineConfiguration = () => {
                     <div className="repository-validation-success">
                       <CircleCheck size={14} />
                       <span>
-                        Connection validated successfully. Repository accessible.
+                        {validationMessage}
                       </span>
                     </div>
 
@@ -2717,6 +2944,13 @@ const PipelineConfiguration = () => {
                       </div>
                     </div>
                   </>
+                )}
+
+                {validationState === "rejected" && (
+                  <div className="repository-validation-rejected" role="alert">
+                    <CircleX size={14} />
+                    <span>{validationMessage}</span>
+                  </div>
                 )}
 
               </div>

@@ -19,7 +19,7 @@ import {
 } from "react-router-dom";
 
 import { api } from "../../../api/client";
-import type { Component, PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
+import type { CIRunMode, Component, PipelineRunEligibility, PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
 import checkCircleIcon from "../../../assets/logo/checkcircle.svg";
 
 import "./ProjectDetails.css";
@@ -29,12 +29,22 @@ interface PipelineData {
   repositories: Repository[];
   triggers: PipelineTrigger[];
   latestRun?: RunSummary;
+  eligibility: Record<CIRunMode, PipelineRunEligibility | undefined>;
 }
 
 const formatDate = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 const statusClass = (status: string) => status.toLowerCase().replaceAll("_", "-");
+
+const unavailableEligibility = (mode: CIRunMode): PipelineRunEligibility => ({
+  mode,
+  eligible: false,
+  required_capabilities: [],
+  available_capabilities: [],
+  blockers: ["Run eligibility API is unavailable; restart the API with the current backend code"],
+  component_id: null,
+});
 
 const ProjectDetails = () => {
   const navigate = useNavigate();
@@ -45,8 +55,8 @@ const ProjectDetails = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [startingPipelineId, setStartingPipelineId] = useState("");
   const [runError, setRunError] = useState("");
-  const [runnerReady, setRunnerReady] = useState(false);
   const [runnerStatus, setRunnerStatus] = useState("Checking secure runner readiness...");
+  const [runModes, setRunModes] = useState<Record<string, CIRunMode>>({});
 
   useEffect(() => {
     if (!projectId) return;
@@ -55,17 +65,28 @@ const ProjectDetails = () => {
     api.getProject(projectId)
       .then(async (loadedProject) => {
         const entries = await Promise.all(loadedProject.pipelines.map(async (pipeline) => {
-          const [components, repositoryPage, runsPage, triggers] = await Promise.all([
+          const [components, repositoryPage, runsPage, triggers, validationEligibility, fullEligibility, fullCicdEligibility] = await Promise.all([
             api.listComponents(pipeline.id),
             api.listRepositories(pipeline.id),
             api.listRuns(pipeline.id, 0, 1),
             api.listTriggers(pipeline.id, 0, 100),
+            api.getPipelineRunEligibility(pipeline.id, "validation_only")
+              .catch(() => unavailableEligibility("validation_only")),
+            api.getPipelineRunEligibility(pipeline.id, "full_ci")
+              .catch(() => unavailableEligibility("full_ci")),
+            api.getPipelineRunEligibility(pipeline.id, "full_cicd")
+              .catch(() => unavailableEligibility("full_cicd")),
           ]);
           return [pipeline.id, {
             components,
             repositories: repositoryPage.items,
             triggers,
             latestRun: runsPage.items[0],
+            eligibility: {
+              validation_only: validationEligibility,
+              full_ci: fullEligibility,
+              full_cicd: fullCicdEligibility,
+            },
           }] as const;
         }));
 
@@ -83,21 +104,26 @@ const ProjectDetails = () => {
         if (isCurrent) setIsLoading(false);
       });
 
-    api.getAzureRunnerReadiness()
-      .then((readiness) => {
-        if (!isCurrent) return;
-        setRunnerReady(readiness.execution_enabled);
-        setRunnerStatus(readiness.execution_enabled
-          ? "Secure isolated runner ready"
-          : "Run blocked: secure isolated runner execution is disabled");
-      })
-      .catch(() => {
-        if (!isCurrent) return;
-        setRunnerReady(false);
-        setRunnerStatus("Run blocked: secure isolated runner is not configured or verified");
-      });
+    const loadRunnerReadiness = () => {
+      api.getRunnerReadiness()
+        .then((readiness) => {
+          if (!isCurrent) return;
+          setRunnerStatus(readiness.ready
+            ? `${readiness.provider} runner ready`
+            : `Run blocked: ${readiness.blockers.join("; ") || "runner is not ready"}`);
+        })
+        .catch(() => {
+          if (!isCurrent) return;
+          setRunnerStatus("Run blocked: secure isolated runner is not configured or verified");
+        });
+    };
+    loadRunnerReadiness();
+    const readinessPoll = window.setInterval(loadRunnerReadiness, 15_000);
 
-    return () => { isCurrent = false; };
+    return () => {
+      isCurrent = false;
+      window.clearInterval(readinessPoll);
+    };
   }, [projectId]);
 
   /* =====================================================
@@ -133,8 +159,9 @@ const ProjectDetails = () => {
       const latestRepository = pipelineInfo?.repositories[0];
       const configuredBranch = pipelineInfo?.triggers.find((trigger) => trigger.enabled)?.branch;
       const branch = configuredBranch ?? latestRepository?.default_branch;
+      const mode = runModes[pipeline.id] ?? "validation_only";
       if (!latestRepository || !branch) throw new Error("Connect a repository and select a branch before running the pipeline.");
-      const run = await api.startLocalRun(pipeline.id, latestRepository.id, branch);
+      const run = await api.startLocalRun(pipeline.id, latestRepository.id, branch, mode);
       navigate(`/devops/projects/${projectId}/pipelines/${pipeline.id}/runs/${run.id}`);
     } catch (error) {
       setRunError(error instanceof Error ? error.message : "Unable to start the pipeline run.");
@@ -314,11 +341,17 @@ const ProjectDetails = () => {
                 const enabledTrigger = data?.triggers.find((trigger) => trigger.enabled);
                 // Local runs publish the backend-owned template when the run is
                 // prepared, so current_config_version_id is not a setup prerequisite.
-                const ciConfigured = Boolean(data?.components.length && repository && enabledTrigger);
-                const executionReady = ciConfigured && runnerReady;
+                const ciConfigured = Boolean(
+                  data?.components.some((component) =>
+                    component.language === "python" || component.language === "react"
+                  ) && repository,
+                );
+                const runMode = runModes[pipeline.id] ?? "validation_only";
+                const eligibility = data?.eligibility[runMode];
+                const executionReady = ciConfigured && Boolean(eligibility?.eligible);
                 const runButtonTitle = !ciConfigured
                   ? "Complete CI setup and click Save and create CI pipeline"
-                  : runnerStatus;
+                  : eligibility?.blockers.join("; ") || runnerStatus;
                 const pipelineStatus = latestRun?.status ?? "NO_RUN";
                 return (
                 <tr
@@ -411,6 +444,15 @@ const ProjectDetails = () => {
                   <td>
                     <div className="pipeline-actions" title={!executionReady ? runButtonTitle : undefined}>
 
+                      <label className="pipeline-run-mode" onClick={(event) => event.stopPropagation()}>
+                        <span>Run mode</span>
+                        <select value={runMode} onChange={(event) => setRunModes((current) => ({ ...current, [pipeline.id]: event.target.value as CIRunMode }))}>
+                          <option value="validation_only">Validation only</option>
+                          <option value="full_ci">Full CI</option>
+                          <option value="full_cicd">Full CI/CD</option>
+                        </select>
+                      </label>
+
                       <span className={`pipeline-status-badge ${statusClass(pipelineStatus)}`}>
                         {pipelineStatus.replaceAll("_", " ")}
                       </span>
@@ -427,6 +469,8 @@ const ProjectDetails = () => {
                       >
                         <ExternalLink size={16} />
                       </button>
+
+                      {!executionReady && <small className="pipeline-run-blocker">{runButtonTitle}</small>}
 
                       <button
                         type="button"

@@ -28,6 +28,21 @@ interface Snapshot {
 const MAX_PROJECTS = 100;
 const MAX_PIPELINES = 32;
 const RUNS_PER_PIPELINE = 50;
+const REQUEST_DEDUPE_MS = 2_000;
+const dashboardRequests = new Map<string, { startedAt: number; promise: Promise<unknown> }>();
+
+const dedupeDashboardRequest = <T,>(key: string, request: () => Promise<T>): Promise<T> => {
+  const existing = dashboardRequests.get(key);
+  if (existing && Date.now() - existing.startedAt < REQUEST_DEDUPE_MS) {
+    return existing.promise as Promise<T>;
+  }
+  const promise = request();
+  dashboardRequests.set(key, { startedAt: Date.now(), promise });
+  void promise.catch(() => {
+    if (dashboardRequests.get(key)?.promise === promise) dashboardRequests.delete(key);
+  });
+  return promise;
+};
 const EXECUTION_STATUSES: ExecutionStatus[] = [
   "PASSED", "FAILED", "RUNNING", "PENDING", "QUEUED",
   "WAITING_APPROVAL", "SKIPPED", "CANCELLED", "BLOCKED",
@@ -69,7 +84,10 @@ const Dashboard = () => {
     setLoading(true);
     setError("");
     try {
-      const projectPage = await api.listProjects(0, MAX_PROJECTS);
+      const projectPage = await dedupeDashboardRequest(
+        `projects:0:${MAX_PROJECTS}`,
+        () => api.listProjects(0, MAX_PROJECTS),
+      );
       const pipelineContexts = projectPage.items.flatMap((project) => project.pipelines.map((pipeline) => ({ project, pipeline })));
       const queried = pipelineContexts.slice(0, MAX_PIPELINES);
       setSnapshot({
@@ -82,7 +100,10 @@ const Dashboard = () => {
         incomplete: projectPage.total > projectPage.items.length || pipelineContexts.length > queried.length,
       });
       const results = await Promise.allSettled(queried.map(async ({ project, pipeline }) => {
-        const page = await api.listRuns(pipeline.id, 0, RUNS_PER_PIPELINE);
+        const page = await dedupeDashboardRequest(
+          `runs:${pipeline.id}:0:${RUNS_PER_PIPELINE}`,
+          () => api.listRuns(pipeline.id, 0, RUNS_PER_PIPELINE),
+        );
         return { pipelineId: pipeline.id, total: page.total, runs: page.items.map((run): DashboardRun => ({ ...run, projectId: project.id, projectName: project.name, pipelineName: pipeline.name })) };
       }));
       const fulfilled = results.filter((result): result is PromiseFulfilledResult<{ pipelineId: string; total: number; runs: DashboardRun[] }> => result.status === "fulfilled");

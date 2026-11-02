@@ -24,10 +24,15 @@ import RunHistory from "./pages/DevOps/RunHistory/RunHistory";
 import SecurityCommandCenter from "./pages/DevOps/Security/SecurityCommandCenter";
 import AzureCloudConnections from "./pages/DevOps/Integrations/AzureCloudConnections";
 import ContinuousDelivery from "./pages/DevOps/ContinuousDelivery/ContinuousDelivery";
-import CDWizard from "./pages/DevOps/ContinuousDelivery/CDWizard";
-import Deployments from "./pages/DevOps/Deployments/Deployments";
+import CDWizard from "./pages/DevOps/ContinuousDelivery/ProjectCDWizard";
+import Deployments from "./pages/DevOps/Deployments/ProjectDeployments";
 import CloudProviders from "./pages/DevOps/Integrations/CloudProviders";
+import ExecutionRunners from "./pages/DevOps/ExecutionRunners/ExecutionRunners";
+import ApprovalsPromotions from "./pages/DevOps/Approvals/ApprovalsPromotions";
 import AuthPreview from "./pages/AuthPreview/AuthPreview";
+import PerformanceTesting from "./pages/DevOps/PerformanceTesting/PerformanceTesting";
+import DoraMetrics from "./pages/DevOps/DoraMetrics/DoraMetrics";
+import Monitoring from "./pages/DevOps/Monitoring/Monitoring";
 import { AccessDeniedPage, ProtectedRoute, SignInPage, WorkspacePage } from "./auth/AuthBoundary";
 
 
@@ -110,9 +115,12 @@ function App() {
           <Route path="projects/:projectId/pipelines/:pipelineId/strategies" element={<ContinuousDelivery view="strategies" />} />
           <Route path="projects/:projectId/pipelines/:pipelineId/runs" element={<RunHistory />} />
           <Route path="projects/:projectId/pipelines/:pipelineId/deployments" element={<Deployments />} />
-          <Route path="projects/:projectId/pipelines/:pipelineId/promotions" element={<ComingSoon title="Promotions & Approvals" description="Approval and promotion APIs are not connected for this pipeline." />} />
+          <Route path="projects/:projectId/pipelines/:pipelineId/promotions" element={<ApprovalsPromotions />} />
 
           <Route path="deployments" element={<Deployments />} />
+          <Route path="cd/configurations" element={<ContinuousDelivery view="configurations" />} />
+          <Route path="cd/environments" element={<ContinuousDelivery view="environments" />} />
+          <Route path="cd/strategies" element={<ContinuousDelivery view="strategies" />} />
           <Route path="security" element={<SecurityCommandCenter />} />
           <Route path="security/findings" element={<SecurityCommandCenter />} />
           <Route path="security/analytics" element={<SecurityCommandCenter />} />
@@ -120,13 +128,16 @@ function App() {
           <Route path="security/remediation" element={<SecurityCommandCenter />} />
           <Route path="security/compliance" element={<SecurityCommandCenter />} />
           <Route path="security/audit" element={<SecurityCommandCenter />} />
-          <Route path="qa-environment" element={<ComingSoon title="QA Environment" description="Reserved for future QAOps identity-compatible integration under DevSecOps. No QAOps service is connected or authorized yet." />} />
+          <Route path="performance-testing" element={<PerformanceTesting />} />
+          <Route path="qa-environment" element={<Navigate to="/devops/performance-testing" replace />} />
+          <Route path="qa-environment/performance" element={<Navigate to="/devops/performance-testing" replace />} />
           <Route path="quality" element={<Navigate to="/devops/security/policies" replace />} />
-          <Route path="releases" element={<ComingSoon title="Releases, Approvals & Promotions" description="No release, approval, promotion or rollback API is connected." />} />
-          <Route path="assessment" element={<ComingSoon title="DORA & DevOps Assessment" description="Deployment, change and incident recovery contracts are required for trustworthy DORA metrics." />} />
+          <Route path="releases" element={<ApprovalsPromotions />} />
+          <Route path="assessment" element={<DoraMetrics />} />
           <Route path="risks" element={<ComingSoon title="Operational Risk Register" />} />
           <Route path="infrastructure" element={<ComingSoon title="Infrastructure as Code" />} />
-          <Route path="operations" element={<ComingSoon title="Application Health & Managed SRE" description="Monitoring and environment health integrations are not connected." />} />
+          <Route path="execution-runners" element={<ExecutionRunners />} />
+          <Route path="operations" element={<Monitoring />} />
           <Route path="integrations" element={<Navigate to="cloud-providers" replace />} />
           <Route path="integrations/cloud-providers" element={<CloudProviders />} />
           <Route path="integrations/cloud-providers/azure" element={<AzureCloudConnections />} />

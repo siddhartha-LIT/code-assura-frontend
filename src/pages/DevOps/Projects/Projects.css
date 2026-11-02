@@ -94,6 +94,12 @@
   border-radius: 10px;
 }
 
+/* Status names are shared by cards across the app. Keep the failed colour on
+   the header only, even if another feature stylesheet defines `.failed`. */
+.projects-page .project-column.failed {
+  background: transparent;
+}
+
 .project-column.success .project-column-header {
   background: #ebfaf4;
   border-radius: 10px;
