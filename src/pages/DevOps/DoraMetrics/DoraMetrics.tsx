@@ -25,8 +25,8 @@ export default function DoraMetrics() {
     let active = true;
     let timer = 0;
     const refresh = () => { setError(""); void api.getDoraMetrics(projectId, environment, days).then((result) => { if (active) setData(result); }).catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load DORA metrics."); }).finally(() => { if (active) { setLoading(false); timer = window.setTimeout(refresh, 10_000); } }); };
-    setLoading(true); refresh();
-    return () => { active = false; window.clearTimeout(timer); };
+    const kickoff = window.setTimeout(() => { if (active) { setLoading(true); refresh(); } }, 0);
+    return () => { active = false; window.clearTimeout(kickoff); window.clearTimeout(timer); };
   }, [projectId, environment, days]);
 
   const exportCsv = () => {

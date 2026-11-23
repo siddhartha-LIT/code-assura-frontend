@@ -16,6 +16,8 @@ import type {
 } from "./securityTypes";
 import "./SecurityCommandCenter.css";
 
+const getMinimumExceptionDate = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
 type SecurityPage = "overview" | "findings" | "analytics" | "policies" | "remediation" | "compliance" | "audit";
 
 const PAGE_SIZE = 7;
@@ -203,8 +205,12 @@ const FindingsExplorer = ({ projectId, onSelect }: { projectId?: string; onSelec
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const update = (key: string, value: string) => { const next = new URLSearchParams(params); if (!value || value === "ALL") next.delete(key); else next.set(key, value); if (key !== "findingPage") next.delete("findingPage"); setParams(next); };
   useEffect(() => {
-    let active = true; setLoadingFindings(true); setFindingsError("");
-    const timer = window.setTimeout(() => { api.listSecurityFindings(projectId, (page - 1) * PAGE_SIZE, PAGE_SIZE, { severity: severity === "ALL" ? undefined : severity, scanner: scanner === "ALL" ? undefined : scanner, search: query.trim() || undefined }).then((result) => { if (active) { setFindings(result.items.map(mapSecurityFinding)); setTotal(result.total); } }).catch((error: unknown) => { if (active) setFindingsError(error instanceof Error ? error.message : "Unable to load findings"); }).finally(() => { if (active) setLoadingFindings(false); }); }, 250);
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      setLoadingFindings(true); setFindingsError("");
+      void api.listSecurityFindings(projectId, (page - 1) * PAGE_SIZE, PAGE_SIZE, { severity: severity === "ALL" ? undefined : severity, scanner: scanner === "ALL" ? undefined : scanner, search: query.trim() || undefined }).then((result) => { if (active) { setFindings(result.items.map(mapSecurityFinding)); setTotal(result.total); } }).catch((error: unknown) => { if (active) setFindingsError(error instanceof Error ? error.message : "Unable to load findings"); }).finally(() => { if (active) setLoadingFindings(false); });
+    }, 250);
     return () => { active = false; window.clearTimeout(timer); };
   }, [page, projectId, query, scanner, severity]);
   const scanners: SecurityScanner[] = ["Gitleaks", "Semgrep", "Bandit", "pip-audit", "npm-audit", "Trivy"];
@@ -267,6 +273,7 @@ const Remediation = ({ findings, onChanged }: { findings: SecurityFinding[]; onC
   const [assignee, setAssignee] = useState("");
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [minimumExceptionDate, setMinimumExceptionDate] = useState("");
   const queue = [...findings].sort(compareSeverity);
   const act = async (item: SecurityFinding, action: "assign" | "acknowledge" | "resolve" | "reopen" | "exception", values: { assignee?: string; reason?: string; expiresAt?: string } = {}) => {
     setBusy(item.id); setWorkflowError("");
@@ -274,13 +281,20 @@ const Remediation = ({ findings, onChanged }: { findings: SecurityFinding[]; onC
     catch (error) { setWorkflowError(error instanceof Error ? error.message : "Workflow update failed"); }
     finally { setBusy(""); }
   };
-  const openDialog = (item: SecurityFinding, action: "assign" | "exception") => { setAssignee(item.assignedTo ?? ""); setReason(""); setExpiresAt(""); setDialog({ item, action }); };
+  const openDialog = (item: SecurityFinding, action: "assign" | "exception") => {
+    const minimumDate = getMinimumExceptionDate();
+    setAssignee(item.assignedTo ?? "");
+    setReason("");
+    setMinimumExceptionDate(action === "exception" ? minimumDate : "");
+    setExpiresAt(action === "exception" ? minimumDate : "");
+    setDialog({ item, action });
+  };
   return <>
     {workflowError && <div className="local-demo-banner"><Info size={16} />{workflowError}</div>}
     <section className="remediation-board">
       {(["OPEN", "ACKNOWLEDGED", "EXCEPTION", "RESOLVED"] as FindingStatus[]).map((status) => { const items = queue.filter((item) => item.status === status); return <div className="remediation-column" key={status}><header><span>{status.replace("_", " ")}</span><b>{items.length}</b></header><div>{items.map((item) => <article key={item.id}><div><SeverityBadge severity={item.severity} /><span>{item.scanner}</span></div><h3>{item.title}</h3><p>{item.recommendedAction}</p><footer><span>{item.assignedTo ?? item.project}</span><div>{!item.assignedTo && <button disabled={busy === item.id} type="button" onClick={() => openDialog(item, "assign")}>Assign</button>}{status === "OPEN" && <button disabled={busy === item.id} type="button" onClick={() => void act(item, "acknowledge")}>Acknowledge</button>}{status === "ACKNOWLEDGED" && <><button disabled={busy === item.id} type="button" onClick={() => void act(item, "resolve")}>Resolve</button><button disabled={busy === item.id} type="button" onClick={() => openDialog(item, "exception")}>Exception</button></>}{(status === "RESOLVED" || status === "EXCEPTION") && <button disabled={busy === item.id} type="button" onClick={() => void act(item, "reopen")}>Reopen</button>}</div></footer></article>)}{!items.length && <div className="remediation-empty"><ShieldCheck size={18} /><span>No {status.toLowerCase()} findings</span></div>}</div></div>; })}
     </section>
-    {dialog && <div className="security-modal-backdrop" role="presentation" onMouseDown={() => setDialog(null)}><form className="security-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); void act(dialog.item, dialog.action, { assignee, reason, expiresAt }); }}><header><div><small>FINDING WORKFLOW</small><h2>{dialog.action === "assign" ? "Assign finding" : "Request exception"}</h2><p>{dialog.item.title}</p></div><button type="button" onClick={() => setDialog(null)} aria-label="Close"><X size={18} /></button></header>{dialog.action === "assign" ? <label>Assignee<input autoFocus required value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="Email or user ID" /></label> : <><label>Business justification<textarea autoFocus required value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why the exception is required" /></label><label>Expires on<input required type="date" min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)} value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></>}<footer><button type="button" onClick={() => setDialog(null)}>Cancel</button><button type="submit" disabled={busy === dialog.item.id}>{busy ? "Saving…" : dialog.action === "assign" ? "Assign finding" : "Create exception"}</button></footer></form></div>}
+    {dialog && <div className="security-modal-backdrop" role="presentation" onMouseDown={() => setDialog(null)}><form className="security-modal" onMouseDown={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); void act(dialog.item, dialog.action, { assignee, reason, expiresAt }); }}><header><div><small>FINDING WORKFLOW</small><h2>{dialog.action === "assign" ? "Assign finding" : "Request exception"}</h2><p>{dialog.item.title}</p></div><button type="button" onClick={() => setDialog(null)} aria-label="Close"><X size={18} /></button></header>{dialog.action === "assign" ? <label>Assignee<input autoFocus required value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="Email or user ID" /></label> : <><label>Business justification<textarea autoFocus required value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Explain why the exception is required" /></label><label>Expires on<input required type="date" min={minimumExceptionDate} value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></label></>}<footer><button type="button" onClick={() => setDialog(null)}>Cancel</button><button type="submit" disabled={busy === dialog.item.id}>{busy ? "Saving…" : dialog.action === "assign" ? "Assign finding" : "Create exception"}</button></footer></form></div>}
   </>;
 };
 
