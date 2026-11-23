@@ -286,7 +286,7 @@
 }
 
 .pipeline-run-subheader-breadcrumb svg {
-  color: #94a0af;
+  color: #475569;
   flex-shrink: 0;
 }
 
@@ -314,7 +314,7 @@
 
 .pipeline-run-updated {
   font-size: 10px;
-  color: #6f7c8e;
+  color: #475569;
   white-space: nowrap;
 }
 
@@ -508,7 +508,7 @@
 
 .pipeline-run-user-info span {
   font-size: 11px;
-  color: #8a96a6;
+  color: #475569;
 }
 
 
@@ -835,7 +835,7 @@
 }
 
 .pipeline-run-pipeline-dropdown-button svg {
-  color: #7d8999;
+  color: #475569;
 }
 
 /* Dropdown menu */

@@ -50,7 +50,7 @@
 }
 
 .pipeline-release-evidence span {
-  color: #718198;
+  color: #475569;
   font-size: 12px;
   font-weight: 500;
 }
@@ -216,7 +216,7 @@
 }
 
 .pipeline-run-separator {
-  color: #a5afbd;
+  color: #64748b;
 }
 
 .pipeline-log-info {
@@ -332,7 +332,7 @@
   margin-top: 6px;
 
   font-size: 10px;
-  color: #7e8c9f;
+  color: #475569;
 }
 
 .pipeline-run-meta span {
@@ -777,7 +777,7 @@
 }
 
 .pipeline-stage-pending .pipeline-stage-name svg {
-  color: #9aabc0;
+  color: #64748b;
 }
 
 .pipeline-stage-failed .pipeline-stage-name svg {
@@ -857,7 +857,7 @@
 
   background: #f5f8fc;
 
-  color: #8da2ba;
+  color: #475569;
 }
 
 /* Failed */
@@ -986,7 +986,7 @@
 /* Pending step */
 
 .pipeline-stage-pending .pipeline-step-indicator {
-  color: #d3dce6;
+  color: #64748b;
 }
 
 .pipeline-step-name {
@@ -1149,7 +1149,7 @@
 .pipeline-stage-view-all.disabled {
   background: #aab8c8;
 
-  color: #edf1f5;
+  color: #64748b;
 
   box-shadow: none;
 
@@ -1263,7 +1263,7 @@
 .pipeline-run-logs-title span {
   font-size: 10px;
 
-  color: #7b899b;
+  color: #475569;
 }
 
 .terminal-icon {
@@ -1350,13 +1350,13 @@
 }
 
 .terminal-command {
-  color: #8996aa;
+  color: #475569;
 }
 
 .terminal-prompt {
   margin-right: 8px;
 
-  color: #6d829d;
+  color: #475569;
 }
 
 .terminal-success {
@@ -1368,7 +1368,7 @@
 }
 
 .terminal-normal {
-  color: #7e8ca0;
+  color: #475569;
 }
 
 
@@ -1449,7 +1449,7 @@
 }
 
 .pipeline-stage-detail-toolbar span {
-  color: #7a8798;
+  color: #475569;
   font-size: 10px;
 }
 
@@ -1512,7 +1512,7 @@
 }
 
 .stage-details-main-icon.pending {
-  color: #8998aa;
+  color: #475569;
   background: #f3f6f9;
 }
 
@@ -1543,7 +1543,7 @@
 .stage-details-title-block p {
   margin: 4px 0 0;
   font-size: 10px;
-  color: #78879a;
+  color: #475569;
 }
 
 .stage-details-status {
@@ -1586,7 +1586,7 @@
 .stage-details-status.pending {
   border-color: #afbed0;
   background: #f5f8fc;
-  color: #8da2ba;
+  color: #475569;
 }
 
 .stage-details-step-list {
@@ -1612,7 +1612,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #c6d0dc;
+  color: #64748b;
 }
 
 .stage-details-step-name {
@@ -1633,7 +1633,7 @@
 
 .stage-details-step-duration {
   flex-shrink: 0;
-  color: #8290a2;
+  color: #475569;
   font-size: 9px;
 }
 
@@ -1731,7 +1731,7 @@
   box-sizing: border-box;
   border: 1px solid #d9e2ec;
   border-radius: 5px;
-  color: #8a98aa;
+  color: #475569;
 }
 
 .stage-details-search input {
@@ -1744,7 +1744,7 @@
 }
 
 .stage-details-search input::placeholder {
-  color: #9aa8b9;
+  color: #64748b;
 }
 
 .stage-details-filter-row select {
@@ -1764,7 +1764,7 @@
   border-radius: 7px;
   overflow: auto;
   background: #0b1220;
-  color: #d7dfeb;
+  color: #64748b;
   scrollbar-width: thin;
   scrollbar-color: #53627a #111b2d;
 }
@@ -1799,7 +1799,7 @@
   padding: 0 10px;
   border-bottom: 1px solid #263247;
   background: #0b1220;
-  color: #8290a4;
+  color: #475569;
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 11px;
   font-weight: 700;
@@ -1809,7 +1809,7 @@
   min-height: 30px;
   padding: 0 10px;
   border-bottom: 1px solid rgba(46, 60, 80, 0.45);
-  color: #b9c5d4;
+  color: #64748b;
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 11px;
 }
@@ -1895,7 +1895,7 @@
 
 .stage-generated-report-header span {
   margin-top: 3px;
-  color: #78879a;
+  color: #475569;
   font-size: 9px;
 }
 
@@ -1941,7 +1941,7 @@
 
 .stage-generated-finding span {
   margin-bottom: 3px;
-  color: #8795a7;
+  color: #475569;
   font-size: 8px;
 }
 
@@ -1958,7 +1958,7 @@
   overflow: auto;
   border-radius: 5px;
   background: #0b1220;
-  color: #d7dfeb;
+  color: #64748b;
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 9px;
   line-height: 1.45;
@@ -2023,7 +2023,7 @@
 .stage-environment-grid span {
   display: block;
   margin-bottom: 5px;
-  color: #8795a7;
+  color: #475569;
   font-size: 9px;
 }
 
@@ -2373,7 +2373,7 @@
   align-items: center;
   justify-content: center;
 
-  color: #a5afbd;
+  color: #64748b;
 }
 
 
@@ -2503,7 +2503,7 @@
 .pipeline-run-group-status.pending {
   border-color: #afbed0;
   background: #f5f8fc;
-  color: #8da2ba;
+  color: #475569;
 }
 
 .pipeline-run-group-status.failed {
@@ -2780,7 +2780,7 @@
 
 .pipeline-run-empty-flow {
   margin: 12px 0 24px;
-  color: #7b899b;
+  color: #475569;
   font-size: 11px;
 }
 
@@ -2905,7 +2905,7 @@
   border: 1.25px solid #aab7c6;
   border-radius: 50%;
   background: #ffffff;
-  color: #aab7c6;
+  color: #64748b;
 }
 
 .pipeline-run-group-pending-node::before {
@@ -3165,7 +3165,7 @@
 }
 
 .pipeline-full-logs-context > div:first-child span {
-  color: #7a899c;
+  color: #475569;
   font-size: 9px;
   text-transform: uppercase;
 }
@@ -3183,7 +3183,7 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px 14px;
-  color: #77879a;
+  color: #475569;
   font-size: 9px;
 }
 
@@ -3234,7 +3234,7 @@
 }
 
 .pipeline-full-logs-heading span {
-  color: #8190a2;
+  color: #475569;
   font-size: 10px;
 }
 
@@ -3264,7 +3264,7 @@
   padding: 0 9px;
   border: 1px solid #d5dfe9;
   border-radius: 5px;
-  color: #8493a5;
+  color: #475569;
 }
 
 .pipeline-full-logs-search input {
@@ -3291,7 +3291,7 @@
   flex: 1;
   overflow: auto;
   background: #08111f;
-  color: #c9d4e2;
+  color: #64748b;
   scrollbar-color: #45556d #101b2d;
   scrollbar-width: thin;
 }
@@ -3315,7 +3315,7 @@
 
 .pipeline-full-log-row > span:nth-child(-n + 5) {
   overflow: hidden;
-  color: #8e9caf;
+  color: #475569;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3325,7 +3325,7 @@
   top: 0;
   z-index: 2;
   background: #111d30;
-  color: #8292a7;
+  color: #475569;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -3335,7 +3335,7 @@
   font-weight: 700;
 }
 
-.pipeline-full-log-level.level-debug { color: #8e9caf; }
+.pipeline-full-log-level.level-debug { color: #475569; }
 .pipeline-full-log-level.level-info { color: #55b8e9; }
 .pipeline-full-log-level.level-success { color: #3bd48c; }
 .pipeline-full-log-level.level-warning { color: #f0bd52; }
@@ -3345,7 +3345,7 @@
 .pipeline-full-logs-empty {
   margin: 0;
   padding: 22px;
-  color: #8e9caf;
+  color: #475569;
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 12px;
 }

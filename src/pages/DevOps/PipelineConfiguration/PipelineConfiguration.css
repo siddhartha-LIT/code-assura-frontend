@@ -117,7 +117,7 @@
 
   background: #f7f9fc;
 
-  color: #9aabc1;
+  color: #64748b;
 
   border: 1px solid #edf1f6;
 
@@ -139,7 +139,7 @@
 .pipeline-step-number {
   margin-top: 10px;
 
-  color: #91a3bb;
+  color: #475569;
 
   font-size: 8px;
   font-weight: 600;
@@ -172,7 +172,7 @@
   border: 1px solid #b9c8da;
   border-radius: 12px;
 
-  color: #91a3bb;
+  color: #475569;
 
   font-size: 9px;
 }
@@ -238,7 +238,7 @@
 }
 
 .pipeline-more {
-  color: #91a3bb;
+  color: #475569;
   font-size: 13px;
 }
 
@@ -361,7 +361,7 @@
 .config-card-heading p {
   margin: 2px 0 0;
 
-  color: #71839b;
+  color: #475569;
 
   font-size: 11px;
 }
@@ -461,12 +461,12 @@
 }
 
 .select-field input::placeholder {
-  color: #8a9bb1;
+  color: #475569;
 }
 
 .component-field-help {
   margin: 5px 0 0;
-  color: #71839b;
+  color: #475569;
   font-size: 10px;
 }
 
@@ -575,7 +575,7 @@
 }
 
 /* CD configuration demo */
-.cd-supported-scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.cd-supported-scope article{padding:14px;border:1px solid #dce5ef;border-radius:10px;background:#f8fbff}.cd-supported-scope span,.cd-supported-scope strong,.cd-supported-scope small{display:block}.cd-supported-scope span{color:#71839b;font-size:10px}.cd-supported-scope strong{margin-top:5px;color:#243b5a;font-size:13px}.cd-supported-scope small{margin-top:8px;color:#17834e;font-size:9px;font-weight:700;text-transform:uppercase}.cd-contract-note{display:flex;align-items:flex-start;gap:8px;margin-top:13px;padding:11px 12px;border:1px solid #cfe1ff;border-radius:9px;background:#eef6ff;color:#3d5f8a;font-size:10px;line-height:1.45}.cd-contract-note svg{flex:0 0 auto;color:#2864e8}
+.cd-supported-scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.cd-supported-scope article{padding:14px;border:1px solid #dce5ef;border-radius:10px;background:#f8fbff}.cd-supported-scope span,.cd-supported-scope strong,.cd-supported-scope small{display:block}.cd-supported-scope span{color: #475569;font-size:10px}.cd-supported-scope strong{margin-top:5px;color:#243b5a;font-size:13px}.cd-supported-scope small{margin-top:8px;color:#17834e;font-size:9px;font-weight:700;text-transform:uppercase}.cd-contract-note{display:flex;align-items:flex-start;gap:8px;margin-top:13px;padding:11px 12px;border:1px solid #cfe1ff;border-radius:9px;background:#eef6ff;color:#3d5f8a;font-size:10px;line-height:1.45}.cd-contract-note svg{flex:0 0 auto;color:#2864e8}
 .cd-demo-toolbar {
   display: flex;
   align-items: flex-start;
@@ -691,7 +691,7 @@
 }
 
 .cd-review-grid span {
-  color: #7a8ba3;
+  color: #475569;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -961,7 +961,7 @@
 .credentials-breadcrumb {
   margin-bottom: 18px;
 
-  color: #8ba0ba;
+  color: #475569;
 
   font-size: 12px;
   font-weight: 500;
@@ -970,7 +970,7 @@
 .credential-section-title {
   margin: 18px 0 8px;
 
-  color: #8ba0ba;
+  color: #475569;
 
   font-size: 12px;
   font-weight: 500;
@@ -1024,7 +1024,7 @@
 .credential-option p {
   margin: 0;
 
-  color: #71839b;
+  color: #475569;
 
   font-size: 12px;
   line-height: 18px;
@@ -1537,7 +1537,7 @@
 
   background: #f0f4f9;
 
-  color: #7890aa;
+  color: #475569;
 
   font-size: 12px;
   font-weight: 600;
@@ -1703,7 +1703,7 @@
 
 .trigger-type-option span {
   overflow: hidden;
-  color: #8191a8;
+  color: #475569;
   font-size: 9px;
   line-height: 12px;
   white-space: nowrap;
@@ -1770,7 +1770,7 @@
 
 .webhook-heading p {
   margin: 2px 0 0;
-  color: #71839d;
+  color: #475569;
   font-size: 10px;
   line-height: 14px;
 }
@@ -1869,7 +1869,7 @@
 .webhook-field small {
   display: block;
   margin-top: 5px;
-  color: #74869f;
+  color: #475569;
   font-size: 9px;
   line-height: 13px;
 }
@@ -1925,7 +1925,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #7c8ea6;
+  color: #475569;
   cursor: pointer;
 }
 
@@ -1962,7 +1962,7 @@
 
 .payload-example pre {
   margin: 0;
-  color: #dbe7f8;
+  color: #64748b;
   font-family: Consolas, "Courier New", monospace;
   font-size: 9px;
   line-height: 15px;
@@ -2003,7 +2003,7 @@
 
 .trigger-placeholder-card p {
   margin: 6px 0 0;
-  color: #71839d;
+  color: #475569;
   font-size: 10px;
 }
 
