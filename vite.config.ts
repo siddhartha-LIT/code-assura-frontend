@@ -13,17 +13,17 @@ export default defineConfig({
 
     proxy: {
       '/health': {
-        target: 'http://localhost:8000',
+        target: 'http://[::1]:8000',
         changeOrigin: true,
         secure: false,
       },
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://[::1]:8000',
         changeOrigin: true,
         secure: false,
       },
       '/auth': {
-        target: 'http://localhost:8000',
+        target: 'http://[::1]:8000',
         changeOrigin: true,
         secure: false,
       },

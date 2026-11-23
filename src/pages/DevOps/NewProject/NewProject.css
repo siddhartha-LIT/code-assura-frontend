@@ -123,7 +123,7 @@
 
 .new-project-field input::placeholder,
 .new-project-field textarea::placeholder {
-  color: #a7b7ce;
+  color: #64748b;
 }
 
 .new-project-field input:focus,
