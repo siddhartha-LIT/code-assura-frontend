@@ -41,7 +41,7 @@ const states: Record<
     icon: RefreshCw,
     eyebrow: "Secure sign-in",
     title: "Verifying your identity",
-    body: "Orvion AI is completing the authorization exchange. Keep this window open.",
+    body: "CodeAssura AI is completing the authorization exchange. Keep this window open.",
     tone: "progress",
     action: "Authentication in progress",
   },
@@ -81,7 +81,7 @@ const states: Record<
     icon: CheckCircle2,
     eyebrow: "Signed out",
     title: "You are securely signed out",
-    body: "The Orvion AI browser session has ended and this device no longer has workspace access.",
+    body: "The CodeAssura AI browser session has ended and this device no longer has workspace access.",
     tone: "success",
     action: "Return to sign in",
   },
@@ -167,9 +167,9 @@ function SignInPreview() {
         <div className="auth-mobile-brand"><Brand /></div>
         <div className="auth-entry-card">
           <span className="auth-secure-icon"><KeyRound /></span>
-          <span className="auth-entry-eyebrow">Welcome to Orvion AI</span>
+          <span className="auth-entry-eyebrow">Welcome to CodeAssura AI</span>
           <h2>Sign in to your workspace</h2>
-          <p>Continue with your organization’s identity provider. Orvion AI never asks for or stores your password.</p>
+          <p>Continue with your organization’s identity provider. CodeAssura AI never asks for or stores your password.</p>
           <button className="auth-sso-button" disabled={!enabled} onClick={beginLogin}>
             <span className="provider-mark">ID</span>
             Continue with {provider}
