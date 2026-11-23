@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Browser validation output and authenticated storage state
+playwright-report/
+test-results/
+*.storage-state.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
