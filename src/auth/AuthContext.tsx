@@ -95,7 +95,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: bootstrap,
     logout,
     clearFailure: () => setFailure(null),
-    can: (permission) => Boolean(session?.permissions.includes(permission)),
+    can: (permission) => Boolean(
+      session?.roles.includes("organization_owner")
+      || session?.permissions.includes(permission)
+    ),
   }), [bootstrap, failure, logout, session, state, status]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

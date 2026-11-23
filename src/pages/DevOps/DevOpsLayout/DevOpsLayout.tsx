@@ -20,6 +20,7 @@ import { api } from "../../../api/client";
 import { useAuth } from "../../../auth/AuthContext";
 import DevOpsNavigation from "../../../components/DevOpsNavigation/DevOpsNavigation";
 import OrvionBrand from "../../../components/Brand/OrvionBrand";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "../../../components/DevOpsNavigation/sidebarPreferences";
 
 import "../DevOps/DevOps.css";
 
@@ -31,13 +32,21 @@ const DevOpsLayout = () => {
   const [searchParams] = useSearchParams();
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
-    useState(true);
+    useState(readSidebarCollapsed);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((previous) => {
+      const next = !previous;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  };
 
   const [projectName, setProjectName] = useState("");
   const configurationState = location.state as { pipelineId?: string; pipelineName?: string } | null;
   const [configurationPipelineName, setConfigurationPipelineName] = useState(configurationState?.pipelineName ?? "");
   const configurationPipelineId = configurationState?.pipelineId;
-  const organizationName = auth.session?.organization?.display_name ?? "Verified organization";
+  const organizationName = (auth.session?.organization?.display_name ?? "CodeAssura AI Internal").replace(/Orvion AI/gi, "CodeAssura AI");
   const userName = auth.session?.email ?? auth.session?.display_name ?? "Authenticated user";
   const roleName = auth.session?.roles[0]?.replaceAll("_", " ") ?? "member";
 
@@ -333,7 +342,7 @@ const DevOpsLayout = () => {
 
         <DevOpsNavigation
           collapsed={isSidebarCollapsed}
-          onToggle={() => setIsSidebarCollapsed((previous) => !previous)}
+          onToggle={toggleSidebar}
           projectId={projectId}
           pipelineId={pipelineId ?? configurationPipelineId}
         />
