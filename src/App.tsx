@@ -33,6 +33,7 @@ import AuthPreview from "./pages/AuthPreview/AuthPreview";
 import PerformanceTesting from "./pages/DevOps/PerformanceTesting/PerformanceTesting";
 import DoraMetrics from "./pages/DevOps/DoraMetrics/DoraMetrics";
 import Monitoring from "./pages/DevOps/Monitoring/Monitoring";
+import DevGovOps from "./pages/DevOps/Governance/DevGovOps";
 import { AccessDeniedPage, ProtectedRoute, SignInPage, WorkspacePage } from "./auth/AuthBoundary";
 
 
@@ -138,6 +139,12 @@ function App() {
           <Route path="infrastructure" element={<ComingSoon title="Infrastructure as Code" />} />
           <Route path="execution-runners" element={<ExecutionRunners />} />
           <Route path="operations" element={<Monitoring />} />
+          <Route path="governance/policies" element={<DevGovOps view="policies" />} />
+          <Route path="governance/risk-change" element={<DevGovOps view="risk-change" />} />
+          <Route path="governance/release-readiness" element={<DevGovOps view="release-readiness" />} />
+          <Route path="governance/finops" element={<DevGovOps view="finops" />} />
+          <Route path="governance/operations" element={<DevGovOps view="operations" />} />
+          <Route path="governance/evidence" element={<DevGovOps view="evidence" />} />
           <Route path="integrations" element={<Navigate to="cloud-providers" replace />} />
           <Route path="integrations/cloud-providers" element={<CloudProviders />} />
           <Route path="integrations/cloud-providers/azure" element={<AzureCloudConnections />} />
