@@ -18,13 +18,15 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { TERMINAL_STATUSES } from "../../../api/types";
-import type { PipelineSummary, Run, RunLogRecord } from "../../../api/types";
+import type { ExecutionJob, PipelineSummary, Run, RunLogRecord } from "../../../api/types";
 
 import userIcon from "../../../assets/logo/Profile1.svg";
 import settingsIcon from "../../../assets/logo/Settings.svg";
 import accountIcon from "../../../assets/logo/Profile2.svg";
 import DevOpsNavigation from "../../../components/DevOpsNavigation/DevOpsNavigation";
 import OrvionBrand from "../../../components/Brand/OrvionBrand";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "../../../components/DevOpsNavigation/sidebarPreferences";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 
 import "./PipelineRunLayout.css";
 
@@ -34,6 +36,13 @@ type PipelineOption = PipelineSummary & {
   configuredBranch?: string;
   repositoryId?: string;
 };
+
+const ACTIVE_EXECUTION_JOB_STATUSES = new Set<ExecutionJob["status"]>([
+  "queued",
+  "leased",
+  "retry_wait",
+  "cancel_requested",
+]);
 
 const CD_STAGE_IDS = new Set([
   "deployment_precheck",
@@ -104,8 +113,17 @@ const PipelineRunLayout = () => {
     useState(false);
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] =
-    useState(true);
+    useState(readSidebarCollapsed);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((previous) => {
+      const next = !previous;
+      writeSidebarCollapsed(next);
+      return next;
+    });
+  };
   const [run, setRun] = useState<Run | null>(null);
+  const [executionJob, setExecutionJob] = useState<ExecutionJob | null>(null);
   const [currentPipeline, setCurrentPipeline] = useState<PipelineOption | null>(null);
   const [projectName, setProjectName] = useState("");
   const [pipelines, setPipelines] = useState<PipelineOption[]>([]);
@@ -187,8 +205,12 @@ const PipelineRunLayout = () => {
 
   const refreshRun = async () => {
     if (!runId) return;
-    const latestRun = await fetchRunSnapshot(runId);
+    const [latestRun, latestJob] = await Promise.all([
+      fetchRunSnapshot(runId),
+      api.getRunExecutionJob(runId).catch(() => null),
+    ]);
     setRun(latestRun);
+    setExecutionJob(latestJob);
     setRunError("");
   };
 
@@ -203,15 +225,17 @@ const PipelineRunLayout = () => {
     // Reset accumulated records when the route selects a different run.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRunLogRecords([]);
+    setExecutionJob(null);
     setIsLoadingRun(true);
     setRunError("");
 
     const loadRunContext = async () => {
       const currentRun = await fetchRunSnapshot(runId);
-      const [pipeline, project, projectPipelines] = await Promise.all([
+      const [pipeline, project, projectPipelines, currentJob] = await Promise.all([
         api.getPipeline(currentRun.pipeline_id),
         api.getProject(projectId),
         api.listPipelines(projectId),
+        api.getRunExecutionJob(runId).catch(() => null),
       ]);
       const pipelineEntries = await Promise.all(projectPipelines.items.map(async (item) => {
         const [runs, repositories, triggers] = await Promise.all([
@@ -229,6 +253,7 @@ const PipelineRunLayout = () => {
       }));
       if (!active) return;
       setRun(currentRun);
+      setExecutionJob(currentJob);
       setCurrentPipeline(
         pipelineEntries.find((item) => item.id === pipeline.id) ?? pipeline,
       );
@@ -259,6 +284,7 @@ const PipelineRunLayout = () => {
   const activeRunId = run?.id;
   const activeRunStatus = run?.status;
   const activeRunTrigger = run?.trigger_type;
+  const activeExecutionJobStatus = executionJob?.status;
   useEffect(() => {
     if (
       run &&
@@ -269,7 +295,8 @@ const PipelineRunLayout = () => {
     ) {
       deliveryHandoffDeadline.current = Date.now() + 60_000;
     }
-    const shouldPoll = (candidate: Run) => {
+    const shouldPoll = (candidate: Run, jobStatus = activeExecutionJobStatus) => {
+      if (jobStatus && ACTIVE_EXECUTION_JOB_STATUSES.has(jobStatus)) return true;
       if (!TERMINAL_STATUSES.includes(candidate.status)) return true;
       if (candidate.trigger_type !== "MANUAL_CICD") return false;
       const delivery = deliveryState(candidate);
@@ -286,10 +313,14 @@ const PipelineRunLayout = () => {
     const interval = window.setInterval(() => {
       if (pollInProgress.current) return;
       pollInProgress.current = true;
-      void fetchRunSnapshot(activeRunId)
-        .then((latestRun) => {
+      void Promise.all([
+        fetchRunSnapshot(activeRunId),
+        api.getRunExecutionJob(activeRunId).catch(() => null),
+      ])
+        .then(([latestRun, latestJob]) => {
           setRun(latestRun);
-          if (!shouldPoll(latestRun)) {
+          setExecutionJob(latestJob);
+          if (!shouldPoll(latestRun, latestJob?.status)) {
             window.clearInterval(interval);
           }
         })
@@ -299,7 +330,7 @@ const PipelineRunLayout = () => {
         .finally(() => { pollInProgress.current = false; });
     }, 1500);
     return () => window.clearInterval(interval);
-  }, [activeRunId, activeRunStatus, activeRunTrigger, run]);
+  }, [activeExecutionJobStatus, activeRunId, activeRunStatus, activeRunTrigger, run]);
 
   const startPipelineRun = async (pipeline: PipelineOption) => {
     if (!pipeline.repositoryId || isStartingRun) return;
@@ -319,12 +350,11 @@ const PipelineRunLayout = () => {
   };
 
   const cancelPipelineRun = async () => {
-    if (!run || TERMINAL_STATUSES.includes(run.status) || isCancellingRun) return;
+    if (!run || !executionJob || !ACTIVE_EXECUTION_JOB_STATUSES.has(executionJob.status) || isCancellingRun) return;
     setIsCancellingRun(true);
     setRunActionError("");
     try {
-      const job = await api.getRunExecutionJob(run.id);
-      await api.cancelExecutionJob(job.id);
+      await api.cancelExecutionJob(executionJob.id);
       await refreshRun();
     } catch (error) {
       setRunActionError(error instanceof Error ? error.message : "Unable to cancel this pipeline run.");
@@ -538,7 +568,10 @@ const PipelineRunLayout = () => {
             <span>Refresh</span>
           </button>
 
-          {run && !TERMINAL_STATUSES.includes(run.status) ? (
+          {run && (
+            !TERMINAL_STATUSES.includes(run.status) ||
+            (executionJob && ACTIVE_EXECUTION_JOB_STATUSES.has(executionJob.status))
+          ) ? (
             <button
               type="button"
               className="pipeline-run-cancel-button"
@@ -568,7 +601,7 @@ const PipelineRunLayout = () => {
         {/* ================= SIDEBAR ================= */}
         <DevOpsNavigation
           collapsed={isSidebarCollapsed}
-          onToggle={() => setIsSidebarCollapsed((previous) => !previous)}
+          onToggle={toggleSidebar}
           projectId={projectId}
           pipelineId={routePipelineId ?? currentPipeline?.id}
           runId={runId}
@@ -577,7 +610,7 @@ const PipelineRunLayout = () => {
         {/* ================= CONTENT ================= */}
         <main className="pipeline-run-main">
           <div className="pipeline-run-content">
-            {runError ? <p role="alert">{runError}</p> : isLoadingRun ? <p>Loading run...</p> : <Outlet context={{ run, isLoadingRun, runError, runActionError, refreshRun, runLogRecords, selectLogScope, loadCompleteLogs }} />}
+            {runError ? <p role="alert">{runError}</p> : isLoadingRun ? <PageLoadingSkeleton label="Loading pipeline run" /> : <Outlet context={{ run, isLoadingRun, runError, runActionError, refreshRun, runLogRecords, selectLogScope, loadCompleteLogs }} />}
           </div>
         </main>
       </div>
