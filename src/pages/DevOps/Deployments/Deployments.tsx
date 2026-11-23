@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../../../api/client";
 import type { CDConfiguration, DeploymentTarget, Release } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import "./Deployments.css";
 
 const short = (value: string) => value.length > 24 ? `${value.slice(0, 14)}...${value.slice(-8)}` : value;
@@ -41,7 +42,7 @@ const Deployments = () => {
 
   const compatibleConfigurations = useMemo(() => configurations.filter((item) => !selectedRelease || item.deployment_target_id === selectedRelease.deployment_target_id), [configurations, selectedRelease]);
   if (!pipelineId) return <main className="deploy-page"><header><span>DEPLOYMENTS</span><h1>Deployment operations</h1><p>Select a project pipeline to inspect approved releases and deployment policy.</p></header><section className="deploy-empty"><LockKeyhole/><strong>Pipeline context required</strong><span>The backend has no organization-wide deployment list API.</span><Link to="/devops/projects">Choose a project</Link></section></main>;
-  if (loading) return <div className="deploy-state">Loading approved release handoff...</div>;
+  if (loading) return <PageLoadingSkeleton label="Loading approved release handoff" compact />;
   return <main className="deploy-page">
     <header><span>DEPLOYMENTS</span><h1>{pipelineName}</h1><p>Release-specific live operations  /  organization and pipeline scoped</p></header>
     {error && <div className="deploy-error" role="alert">{error}</div>}

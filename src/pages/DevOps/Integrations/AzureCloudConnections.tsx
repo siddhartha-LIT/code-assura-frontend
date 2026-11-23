@@ -276,7 +276,7 @@ const AzureCloudConnections = () => {
 
       <div className="azure-security-note">
         <ShieldCheck size={18} />
-        <span><strong>Workload identity first.</strong> Orvion stores connection metadata only. Access tokens and private credentials are never returned to this browser.</span>
+        <span><strong>Workload identity first.</strong> CodeAssura stores connection metadata only. Access tokens and private credentials are never returned to this browser.</span>
       </div>
 
       {error && <div className="azure-error" role="alert"><AlertTriangle size={17} /><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss error"><X size={15} /></button></div>}

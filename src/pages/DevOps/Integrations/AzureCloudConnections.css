@@ -1,6 +1,6 @@
 .azure-connections-page {
   --azure-line: #dce6f1;
-  --azure-muted: #66778e;
+  --azure-muted: #475569;
   height: 100%;
   overflow: auto;
   padding: 26px 28px 48px;
@@ -104,14 +104,14 @@
 .azure-connection-list > button { width: 100%; min-height: 67px; padding: 10px 12px; border: 0; border-bottom: 1px solid #edf1f5; background: transparent; color: #41546c; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 9px; text-align: left; cursor: pointer; }
 .azure-connection-list > button:last-child { border-bottom: 0; }
 .azure-connection-list > button:hover, .azure-connection-list > button.selected { background: #f4f8ff; box-shadow: inset 3px 0 var(--orvion-blue); }
-.azure-provider-mark { width: 34px; height: 34px; border-radius: 9px; background: #edf2f7; color: #6d7d90; display: grid; place-items: center; }
+.azure-provider-mark { width: 34px; height: 34px; border-radius: 9px; background: #edf2f7; color: #475569; display: grid; place-items: center; }
 .azure-provider-mark.connected { background: #e7f8ee; color: #16a34a; }
 .azure-provider-mark.error { background: #fff0f1; color: #ef4444; }
 .azure-connection-list button > span:nth-child(2) { min-width: 0; display: grid; gap: 3px; }
 .azure-connection-list strong, .azure-connection-list small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .azure-connection-list strong { font-size: var(--text-secondary); }
-.azure-connection-list small { color: #7c8c9f; font-size: var(--text-caption); }
-.azure-connection-list i, .azure-status { padding: 4px 7px; border-radius: 99px; background: #eff3f7; color: #75859a; font-size: var(--text-micro); font-style: normal; font-weight: var(--weight-bold); text-transform: capitalize; }
+.azure-connection-list small { color: #475569; font-size: var(--text-caption); }
+.azure-connection-list i, .azure-status { padding: 4px 7px; border-radius: 99px; background: #eff3f7; color: #475569; font-size: var(--text-micro); font-style: normal; font-weight: var(--weight-bold); text-transform: capitalize; }
 .azure-connection-list i.connected, .azure-status.connected { background: #e8f8ef; color: #16864a; }
 .azure-connection-list i.error, .azure-status.error { background: #fff0f1; color: #dc3545; }
 
@@ -124,14 +124,14 @@
 .azure-detail-card header small { color: var(--orvion-blue); font-size: var(--text-micro); font-weight: var(--weight-bold); letter-spacing: 0.07em; }
 .azure-status { height: max-content; display: inline-flex; align-items: center; gap: 5px; }
 .azure-detail-grid { margin-top: 17px; padding: 14px; border-radius: 10px; background: #f7f9fc; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
-.azure-detail-grid label { min-width: 0; color: #7d8b9c; display: grid; gap: 4px; font-size: var(--text-caption); }
+.azure-detail-grid label { min-width: 0; color: #475569; display: grid; gap: 4px; font-size: var(--text-caption); }
 .azure-detail-grid strong { overflow: hidden; text-overflow: ellipsis; color: #334860; font-size: var(--text-secondary); font-weight: var(--weight-semibold); }
 .azure-detail-card > footer { margin-top: 16px; display: flex; gap: 8px; }
 .azure-inline-error { margin-top: 13px; padding: 10px 11px; border: 1px solid #f2cbd0; border-radius: 9px; background: #fff5f6; color: #b13340; display: flex; gap: 8px; font-size: var(--text-caption); }
 .azure-inline-error span { display: grid; gap: 2px; }
 
 .azure-discovery-locked { min-height: 250px; box-shadow: none; }
-.azure-discovery-locked > svg { color: #8da0b5; }
+.azure-discovery-locked > svg { color: #475569; }
 .azure-subscription-bar { padding: 12px 14px; display: grid; grid-template-columns: auto minmax(220px, 1fr) 38px; align-items: center; gap: 11px; }
 .azure-subscription-bar label { color: #53667e; font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .azure-subscription-bar select, .azure-dialog input, .azure-dialog select { width: 100%; min-height: 40px; border: 1px solid #cfdae7; border-radius: 8px; outline: 0; background: #fff; color: #2c4058; padding: 0 11px; }
@@ -141,12 +141,12 @@
 .azure-resource-card > header { min-height: 60px; padding: 0 14px; border-bottom: 1px solid #e9eef4; display: flex; align-items: center; gap: 9px; }
 .azure-resource-card > header > span { width: 34px; height: 34px; border-radius: 9px; background: #edf4ff; color: var(--orvion-blue); display: grid; place-items: center; }
 .azure-resource-card h3 { margin: 0; }
-.azure-resource-card header small { color: #7d8c9e; font-size: var(--text-caption); }
+.azure-resource-card header small { color: #475569; font-size: var(--text-caption); }
 .azure-resource-card > div { max-height: 220px; overflow: auto; }
 .azure-resource-card article { min-height: 54px; padding: 9px 14px; border-bottom: 1px solid #edf1f5; display: grid; gap: 3px; }
 .azure-resource-card article:last-child { border-bottom: 0; }
 .azure-resource-card article strong { overflow: hidden; text-overflow: ellipsis; font-size: var(--text-secondary); }
-.azure-resource-card article span, .azure-resource-card p { color: #7a899b; font-size: var(--text-caption); }
+.azure-resource-card article span, .azure-resource-card p { color: #475569; font-size: var(--text-caption); }
 .azure-resource-card p { margin: 0; padding: 22px 14px; text-align: center; }
 
 .azure-dialog-backdrop { position: fixed; inset: 0; z-index: 100; padding: 28px; background: rgba(20, 33, 51, 0.34); display: grid; place-items: center; backdrop-filter: blur(3px); }
@@ -159,8 +159,8 @@
 .azure-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .azure-form-grid label { color: #43566d; display: grid; gap: 6px; font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .azure-form-grid label.wide { grid-column: 1 / -1; }
-.azure-form-grid label small { color: #8694a5; font-weight: var(--weight-regular); }
-.azure-form-grid input:disabled { background: #f1f4f8; color: #8795a7; }
+.azure-form-grid label small { color: #475569; font-weight: var(--weight-regular); }
+.azure-form-grid input:disabled { background: #f1f4f8; color: #475569; }
 .azure-dialog > footer { margin-top: 20px; display: flex; justify-content: flex-end; gap: 8px; }
 
 .spin { animation: azure-spin 0.9s linear infinite; }

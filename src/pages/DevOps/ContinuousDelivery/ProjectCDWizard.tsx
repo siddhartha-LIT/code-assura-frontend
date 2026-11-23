@@ -13,6 +13,7 @@ import type {
   ProjectDeploymentCapabilities,
 } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import azureMicrosoftIcon from "../../../assets/logo/azure-microsoft.svg";
 import pythonIcon from "../../../assets/logo/python.svg";
 import "../PipelineConfiguration/PipelineConfiguration.css";
@@ -354,7 +355,7 @@ const ProjectCDWizard = () => {
   };
 
   if (!projectId) return <div className="cdw-state">Project context is required.</div>;
-  if (loading) return <div className="cdw-state">Loading project delivery configuration...</div>;
+  if (loading) return <PageLoadingSkeleton label="Loading project delivery configuration" compact />;
   return <div className="pipeline-config-page">
     <aside className="pipeline-config-nav"><h3>CONTINUOUS DELIVERY</h3>
       <button type="button" className="pipeline-config-nav-item active">

@@ -98,7 +98,7 @@
 
 .add-pipeline-form input::placeholder,
 .add-pipeline-form textarea::placeholder {
-  color: #a5b6d0;
+  color: #64748b;
   opacity: 1;
 }
 

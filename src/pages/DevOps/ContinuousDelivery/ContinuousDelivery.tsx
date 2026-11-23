@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../../../api/client";
 import type { AzureConnection, AzureRunnerBinding, AzureRunnerReadiness, CDConfiguration, DeploymentStrategy, DeploymentTarget, Pipeline, PipelineSummary, Project, ProjectCDConfiguration } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import "./ContinuousDelivery.css";
 
 export type ContinuousDeliveryView = "configurations" | "environments" | "strategies";
@@ -105,9 +106,9 @@ const ContinuousDelivery = ({ view }: Props) => {
   const selectPipeline = (value: string) => { setError(""); setSearchParams(value ? { project_id: projectId, pipeline_id: value } : { project_id: projectId }); };
   const contextControls = globalContext ? <div className="cd-context-controls"><label><span>Project</span><select value={projects.some((item) => item.id === projectId) ? projectId : ""} disabled={contextLoading} onChange={(event) => selectProject(event.target.value)}><option value="">Select project</option>{projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label><span>Pipeline</span><select value={pipelines.some((item) => item.id === pipelineId) ? pipelineId : ""} disabled={contextLoading || !projectId} onChange={(event) => selectPipeline(event.target.value)}><option value="">Select pipeline</option>{pipelines.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div> : null;
 
-  if (contextLoading && !pipelineId) return <div className="cd-workspace-state">Loading authorized CD context...</div>;
+  if (contextLoading && !pipelineId) return <PageLoadingSkeleton label="Loading authorized CD context" compact />;
   if (!pipelineId) return <div className="cd-workspace-page"><header className="cd-workspace-header"><div><span>CONTINUOUS DELIVERY</span><h1>{title}</h1><p>Select an authorized project and pipeline.</p></div>{contextControls}</header>{error && <div className="cd-workspace-error" role="alert">{error}</div>}<section className="cd-workspace-card"><div className="cd-empty"><strong>{projectId && pipelines.length === 0 ? "No pipelines available" : "Pipeline context required"}</strong><span>{projectId ? "Create or select an authorized pipeline to continue." : "Choose a project, then select its pipeline."}</span></div></section></div>;
-  if (loading || loadedContext !== `${projectId}:${pipelineId}`) return <div className="cd-workspace-state">Loading continuous-delivery data...</div>;
+  if (loading || loadedContext !== `${projectId}:${pipelineId}`) return <PageLoadingSkeleton label="Loading continuous-delivery data" compact />;
   return <div className="cd-workspace-page">
     <header className="cd-workspace-header"><div><span>CONTINUOUS DELIVERY</span><h1>{title}</h1><p>{pipeline?.name ?? "Pipeline"}  /  backend-authoritative configuration only</p></div>
       <div className="cd-header-actions">{contextControls}{view === "configurations" && pipelineId && (canWrite ? <Link className="cd-primary-action" to={`${base}/configure/cd`}>Create configuration version <ArrowRight size={15} /></Link> : <button className="cd-primary-action" disabled title="pipeline:write permission required">Create configuration version</button>)}</div>

@@ -10,6 +10,7 @@ import type {
   ProjectDeployment, ProjectDeploymentCapabilities,
 } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import "./ApprovalsPromotions.css";
 
 type ApprovalItem = {
@@ -146,7 +147,7 @@ const ApprovalsPromotions = () => {
     } finally { setActingId(""); }
   };
 
-  if (loading) return <div className="approval-state">Loading promotion chains...</div>;
+  if (loading) return <PageLoadingSkeleton label="Loading promotion chains" compact />;
   return <main className="approval-page">
     <header><div><span>RELEASE GOVERNANCE</span><h1>Approvals & Promotions</h1><p>Approve and follow immutable bundles across selected environments.</p></div>
       <button type="button" onClick={() => { setError(""); void refresh().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to refresh approvals.")); }}><RefreshCw size={15}/>Refresh</button></header>

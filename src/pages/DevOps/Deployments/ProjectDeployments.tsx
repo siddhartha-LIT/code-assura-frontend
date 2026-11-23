@@ -5,6 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../../api/client";
 import type { DeploymentApproval, DeploymentEnvironment, Project, ProjectCDConfiguration, ProjectDeployment, ProjectDeploymentCapabilities, ProjectDeploymentPlan, ProjectReleaseBundle, QAEvidence } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import "./Deployments.css";
 import "./ProjectDeployments.css";
 
@@ -70,7 +71,7 @@ const ProjectDeployments = () => {
   const selectProject = (value: string) => { if (routeProjectId) { navigate(value ? `/devops/deployments?project_id=${encodeURIComponent(value)}` : "/devops/deployments"); return; } const next = new URLSearchParams(searchParams); if (value) next.set("project_id", value); else next.delete("project_id"); setSearchParams(next); };
   const projectSelector = <label className="deploy-project-context"><span>Project context</span><select aria-label="Project context" disabled={projectsLoading} value={projectId && projects.some((item) => item.id === projectId) ? projectId : ""} onChange={(event) => selectProject(event.target.value)}><option value="">{projectsLoading ? "Loading projects..." : "Select project"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>;
   if (!projectId) return <main className="deploy-page"><header className="deploy-page-header"><div><span>DEPLOYMENTS</span><h1>Project deployment operations</h1><p>Select a project to inspect real deployment records.</p></div>{projectSelector}</header>{error && <div className="deploy-error" role="alert">{error}</div>}<section className="deploy-empty"><LockKeyhole/><strong>{projectsLoading ? "Loading authorized projects" : projects.length ? "Project context required" : "No authorized projects available"}</strong><span>{projects.length ? "Choose a project above to load its deployment workspace." : "Create a project or request project access before using deployments."}</span></section></main>;
-  if (loading || loadedProjectId !== projectId) return <div className="deploy-state">Loading project deployments...</div>;
+  if (loading || loadedProjectId !== projectId) return <PageLoadingSkeleton label="Loading project deployments" compact />;
   return <main className="deploy-page"><header className="deploy-page-header"><div><span>DEPLOYMENT COMMAND CENTER</span><h1>{projectName}</h1><p>Immutable releases, ACA runtime evidence and deployment operations</p></div><div className="deploy-header-controls">{projectSelector}<label className="deploy-project-context"><span>Environment</span><select aria-label="Environment filter" value={environmentFilter} onChange={(event) => { setEnvironmentFilter(event.target.value as "all" | DeploymentEnvironment); resetHistoryView(); }}><option value="all">All configured</option>{configuredEnvironments.map((item) => <option key={item} value={item}>{environmentLabel(item)}</option>)}</select></label></div></header>
     {error && <div className="deploy-error" role="alert">{error}</div>}
     <section className="deploy-kpis" aria-label="Deployment summary">

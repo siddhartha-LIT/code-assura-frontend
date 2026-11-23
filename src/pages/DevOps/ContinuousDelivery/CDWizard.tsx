@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api } from "../../../api/client";
 import type { AzureConnection, AzureResource, CDConfiguration, DeploymentEnvironment, DeploymentStrategy, DeploymentStrategyKey, DeploymentTarget } from "../../../api/types";
 import { useAuth } from "../../../auth/AuthContext";
+import PageLoadingSkeleton from "../../../components/PageLoadingSkeleton/PageLoadingSkeleton";
 import azureMicrosoftIcon from "../../../assets/logo/azure-microsoft.svg";
 import fastApiIcon from "../../../assets/logo/fastapi.svg";
 import pythonIcon from "../../../assets/logo/python.svg";
@@ -135,7 +136,7 @@ const CDWizard = () => {
     finally { setSaving(false); }
   };
 
-  if (loading) return <div className="cdw-state">Loading CD policy...</div>;
+  if (loading) return <PageLoadingSkeleton label="Loading CD policy" compact />;
   return <div className="pipeline-config-page">
     <aside className="pipeline-config-sidebar">
       <button type="button" className="pipeline-config-nav-item" onClick={() => navigate(`${routeBase}/configure/ci`)}><Settings size={18}/><span>CI Configure</span></button>
