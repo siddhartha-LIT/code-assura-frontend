@@ -35,7 +35,7 @@
 
 .dora-titlebar p {
     margin: 0;
-    color: #6b7d96;
+    color: #475569;
     font-size: 12px
 }
 
@@ -48,7 +48,7 @@
     border: 1px solid #d6e1ef;
     border-radius: 9px;
     background: #fff;
-    color: #74869e;
+    color: #475569;
     font-size: 9px;
     font-weight: 700;
     text-transform: uppercase
@@ -146,6 +146,14 @@
     border-color: #d8e3ef
 }
 
+.dora-loading-spinner {
+    animation: dora-loading-spin .9s linear infinite;
+}
+
+@keyframes dora-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
 .dora-metric-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -189,7 +197,7 @@
 
 .standard-metric small {
     font-size: 8px;
-    color: #8292a7
+    color: #475569
 }
 
 .standard-metric>i {
@@ -203,7 +211,7 @@
 .standard-metric p {
     margin: 7px 0 0;
     font-size: 8px;
-    color: #8190a5
+    color: #475569
 }
 
 .rating-elite b,
@@ -250,7 +258,7 @@
 .section-label span {
     margin-left: 7px;
     font-weight: 500;
-    color: #8493a7
+    color: #475569
 }
 
 .dora-trends,
@@ -287,7 +295,7 @@
     align-items: center;
     gap: 5px;
     font-size: 8px;
-    color: #708299
+    color: #475569
 }
 
 .chart-panel header i {
@@ -342,7 +350,7 @@
     transform: translateX(-50%);
     white-space: nowrap;
     font-size: 7px;
-    color: #8392a5
+    color: #475569
 }
 
 .lead-column>i {
@@ -377,7 +385,7 @@
 .evidence-panel p {
     font-size: 9px;
     line-height: 1.5;
-    color: #8292a7
+    color: #475569
 }
 
 .history-list {
@@ -409,7 +417,7 @@
 
 .history-list small {
     font-size: 8px;
-    color: #8292a7
+    color: #475569
 }
 
 .history-list b {
@@ -423,7 +431,7 @@
     align-items: center;
     gap: 5px;
     padding: 30px;
-    color: #8292a7
+    color: #475569
 }
 
 .empty-history strong {
@@ -440,7 +448,7 @@
     gap: 7px;
     margin-top: 10px;
     padding: 10px;
-    color: #73859b;
+    color: #475569;
     font-size: 8px
 }
 
@@ -511,7 +519,7 @@
 
 .chart-panel header>b {
     font-size: 9px;
-    color: #73859b
+    color: #475569
 }
 
 .chart-legend {
@@ -519,7 +527,7 @@
     align-items: center;
     gap: 6px !important;
     font-size: 8px !important;
-    color: #708299 !important
+    color: #475569 !important
 }
 
 .chart-legend i {
@@ -594,7 +602,7 @@
     position: absolute;
     inset: 120px 30px auto;
     text-align: center;
-    color: #8797aa;
+    color: #475569;
     font-size: 9px
 }
 
@@ -627,7 +635,7 @@
     display: block;
     margin-top: 3px;
     font-size: 8px;
-    color: #74869d
+    color: #475569
 }
 
 .coverage-note {
@@ -732,7 +740,7 @@
 
 .standard-metric>header small {
     font-size: 8px;
-    color: #8796aa
+    color: #475569
 }
 
 .metric-value {
@@ -753,7 +761,7 @@
 .metric-value span {
     font-size: 9px;
     font-weight: 600;
-    color: #75869b
+    color: #475569
 }
 
 .metric-summary {
@@ -773,7 +781,7 @@
 
 .metric-summary small {
     font-size: 8px;
-    color: #8292a6
+    color: #475569
 }
 
 .benchmark-scale {
@@ -804,7 +812,7 @@
 .benchmark-labels span {
     text-align: center;
     font-size: 6px;
-    color: #95a2b2
+    color: #475569
 }
 
 .standard-metric>i,

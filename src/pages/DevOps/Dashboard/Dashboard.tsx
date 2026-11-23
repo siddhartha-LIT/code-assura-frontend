@@ -197,7 +197,7 @@ const Dashboard = () => {
   return <div className="command-center">
     <header className="command-header">
       <div className="command-heading">
-        <span className="command-eyebrow"><Activity size={14} /> Orvion AI · Delivery Intelligence</span>
+        <span className="command-eyebrow"><Activity size={14} /> CodeAssura AI · Delivery Intelligence</span>
         <h1>Engineering Command Center</h1>
         <p>Operational clarity across projects, pipelines, delivery risk and engineering readiness.</p>
         <span className="command-live"><i /> Projects and pipeline runs connected{loading ? " · refreshing run intelligence" : ""}</span>

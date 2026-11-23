@@ -1,4 +1,4 @@
 .dora-metric{position:relative;display:flex;gap:12px;align-items:flex-start;padding:17px;background:#fff;border:1px solid #d8e3ef;border-radius:14px;box-shadow:0 12px 26px rgba(35,70,108,.05)}
 .metric-icon{display:grid;place-items:center;width:36px;height:36px;color:#2563eb;background:#eaf2ff;border-radius:10px;flex:none}.metric-icon svg{width:18px}
-.dora-metric>div:nth-child(2){display:flex;flex-direction:column;gap:4px}.dora-metric span{font-size:11px;font-weight:700;color:#6b7e97}.dora-metric strong{font-size:19px;color:#172b49}.dora-metric small{font-size:9px;color:#8796aa}
+.dora-metric>div:nth-child(2){display:flex;flex-direction:column;gap:4px}.dora-metric span{font-size:11px;font-weight:700;color: #475569}.dora-metric strong{font-size:19px;color:#172b49}.dora-metric small{font-size:9px;color: #475569}
 .metric-direction{position:absolute;right:13px;top:13px;width:17px;color:#16a34a}.metric-direction.warning{color:#f97316}
