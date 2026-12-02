@@ -90,8 +90,71 @@ async function requestText(path: string): Promise<string> {
 const page = (offset = 0, limit = 25) => `?offset=${offset}&limit=${limit}`;
 
 export const api = {
+  listAccessPermissions: (organizationId: T.UUID) =>
+    request<string[]>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/permissions`),
+  listAccessRoles: (organizationId: T.UUID, offset = 0, limit = 50) =>
+    request<T.AccessRole[]>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/roles${page(offset, limit)}`),
+  createAccessRole: (organizationId: T.UUID, body: Pick<T.AccessRole, "key" | "description" | "permissions">) =>
+    request<Pick<T.AccessRole, "id" | "key" | "permissions">>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/roles`, body),
+  listAccessTeams: (organizationId: T.UUID, offset = 0, limit = 50) =>
+    request<T.AccessTeam[]>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/teams${page(offset, limit)}`),
+  createAccessTeam: (organizationId: T.UUID, name: string) =>
+    request<T.AccessTeam>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/teams`, { name }),
+  setAccessTeamMember: (organizationId: T.UUID, teamId: T.UUID, userId: T.UUID, active: boolean) =>
+    request<{ status: string }>("PUT", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}?active=${active}`),
+  listAccessTeamMembers: (organizationId: T.UUID, teamId: T.UUID) =>
+    request<{ user_id: T.UUID; status: string }[]>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/teams/${encodeURIComponent(teamId)}/members`),
+  listAccessGrants: (organizationId: T.UUID, offset = 0, limit = 50) =>
+    request<T.AccessGrant[]>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/grants${page(offset, limit)}`),
+  createAccessGrant: (organizationId: T.UUID, body: T.AccessGrantWrite) =>
+    request<{ id: T.UUID }>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/grants`, body),
+  revokeAccessGrant: (organizationId: T.UUID, grantId: T.UUID) =>
+    request<null>("DELETE", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/grants/${encodeURIComponent(grantId)}`),
+  effectiveAccess: (organizationId: T.UUID, projectId?: T.UUID, environment?: string) =>
+    request<{ permissions: string[] }>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/access/effective${projectId || environment ? `?${new URLSearchParams({ ...(projectId ? { project_id: projectId } : {}), ...(environment ? { environment } : {}) })}` : ""}`),
+  identityOverview: (organizationId: T.UUID) =>
+    request<T.IdentityOverview>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/overview`),
+  listIdentityMembers: (organizationId: T.UUID, offset = 0, limit = 25, search = "", status = "") =>
+    request<T.Page<T.IdentityMember>>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/members${page(offset, limit)}${search ? `&search=${encodeURIComponent(search)}` : ""}${status ? `&status=${encodeURIComponent(status)}` : ""}`),
+  updateIdentityOrganization: (organizationId: T.UUID, display_name: string) =>
+    request<T.IdentityOverview>("PATCH", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/settings`, { display_name }),
+  identityMemberAction: (organizationId: T.UUID, membershipId: T.UUID, action: string) =>
+    request<{ status: string }>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(membershipId)}/actions`, { action }),
+  transferIdentityOwnership: (organizationId: T.UUID, target_membership_id: T.UUID) =>
+    request<{ status: string; reauthentication_required: boolean }>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/ownership/transfer`, { target_membership_id }),
+  listIdentityClaims: (organizationId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.IdentityClaim>>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/identity-claims${page(offset, limit)}`),
+  decideIdentityClaim: (organizationId: T.UUID, claimId: T.UUID, approve: boolean, role: string, delivery_email?: string) =>
+    request<T.IdentityClaimDecision>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/identity-claims/${encodeURIComponent(claimId)}/decision`, { approve, role, delivery_email }),
+  authWorkspaces: () => request<T.IdentityWorkspaceList>("GET", "/auth/workspaces", undefined, false),
+  selectAuthWorkspace: (organizationId: T.UUID) =>
+    request<{ organization_id: T.UUID }>("POST", `/auth/workspaces/${encodeURIComponent(organizationId)}/select`, {}, false),
+  requestIdentityClaim: (organizationId: T.UUID) =>
+    request<{ claim_id: T.UUID; status: string }>("POST", `/auth/identity-claims/${encodeURIComponent(organizationId)}`, {}, false),
+  listIdentityInvitations: (organizationId: T.UUID, offset = 0, limit = 25, search = "", status = "") =>
+    request<T.Page<T.IdentityInvitation>>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/invitations${page(offset, limit)}${search ? `&search=${encodeURIComponent(search)}` : ""}${status ? `&status=${encodeURIComponent(status)}` : ""}`),
+  createIdentityInvitation: (organizationId: T.UUID, body: T.IdentityInvitationWrite) =>
+    request<T.IdentityInvitationDelivery>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/invitations`, body),
+  resendIdentityInvitation: (organizationId: T.UUID, invitationId: T.UUID) =>
+    request<T.IdentityInvitationDelivery>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/invitations/${encodeURIComponent(invitationId)}/resend`),
+  revokeIdentityInvitation: (organizationId: T.UUID, invitationId: T.UUID) =>
+    request<null>("POST", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/invitations/${encodeURIComponent(invitationId)}/revoke`),
+  listIdentityAudit: (organizationId: T.UUID, offset = 0, limit = 25) =>
+    request<T.Page<T.IdentityAuditEvent>>("GET", `${V1}/identity/organizations/${encodeURIComponent(organizationId)}/audit${page(offset, limit)}`),
+  startIdentityInvitation: (token: string) => request<null>("POST", "/auth/invitations/start", { token }),
+  listPlatformOrganizations: (offset = 0, limit = 25) =>
+    request<T.Page<T.PlatformOrganization>>("GET", `${V1}/identity/platform/organizations${page(offset, limit)}`),
+  createPlatformOrganization: (body: T.PlatformOrganizationWrite) =>
+    request<T.PlatformOrganizationCreated>("POST", `${V1}/identity/platform/organizations`, body),
   health: () => request<{ status: string; service: string }>("GET", "/health"),
   authStatus: () => request<T.AuthStatus>("GET", "/auth/status"),
+  demoLogin: (identifier: string, password: string) =>
+    request<{ redirect: string }>(
+      "POST",
+      "/auth/demo/login",
+      { identifier, password },
+      false,
+    ),
   authSession: () => request<T.AuthSession>("GET", "/auth/session/me"),
   logout: async (csrfToken: string) => {
     const response = await fetch("/auth/logout", {
@@ -169,8 +232,8 @@ export const api = {
     request<T.PerformanceConfiguration>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/configurations`, body),
   listPerformanceExecutions: (projectId: T.UUID, offset = 0, limit = 25) =>
     request<T.Page<T.PerformanceExecution>>("GET", `${V1}/projects/${encodeURIComponent(projectId)}/performance/executions?offset=${offset}&limit=${limit}`),
-  enqueuePerformanceExecution: (projectId: T.UUID, configurationId: T.UUID) =>
-    request<T.PerformanceExecution>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/configurations/${encodeURIComponent(configurationId)}/executions`),
+  enqueuePerformanceExecution: (projectId: T.UUID, configurationId: T.UUID, body?: T.PerformanceExecutionWrite) =>
+    request<T.PerformanceExecution>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/configurations/${encodeURIComponent(configurationId)}/executions`, body),
   approvePerformanceExecution: (projectId: T.UUID, executionId: T.UUID) =>
     request<T.PerformanceExecution>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/performance/executions/${encodeURIComponent(executionId)}/approve`),
   getSecuritySnapshot: (projectId?: T.UUID) =>
@@ -252,6 +315,9 @@ export const api = {
   createPipeline: (projectId: T.UUID, body: T.PipelineCreate) =>
     request<T.Pipeline>("POST", `${V1}/projects/${encodeURIComponent(projectId)}/pipelines`, body),
   getPipeline: (id: T.UUID) => request<T.Pipeline>("GET", `${V1}/pipelines/${encodeURIComponent(id)}`),
+  deletePipeline: (id: T.UUID) => request<void>("DELETE", `${V1}/pipelines/${encodeURIComponent(id)}`),
+  updatePipelineRetention: (id: T.UUID, body: T.PipelineRetentionPolicyUpdate) =>
+    request<T.Pipeline>("PUT", `${V1}/pipelines/${encodeURIComponent(id)}/retention-policy`, body),
 
   componentOptions: () => request<T.ComponentOptions>("GET", `${V1}/ci-pipeline/component/options`),
   createComponent: (body: T.ComponentCreate) => request<T.Component>("POST", `${V1}/ci-pipeline/component/create`, body),
@@ -334,4 +400,102 @@ export const api = {
     requestText(`${V1}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/content`),
   getRunArtifactDownloadUrl: (runId: T.UUID, artifactId: T.UUID) =>
     `${V1}/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(artifactId)}/download`,
+
+  listGovernancePolicies: (offset = 0, limit = 25) =>
+    request<T.Page<T.GovernancePolicy>>("GET", `${V1}/governance/policies${page(offset, limit)}`),
+  getGovernanceControlCatalog: () =>
+    request<T.GovernanceControlCatalog>("GET", `${V1}/governance/control-catalog`),
+  createGovernancePolicy: (body: T.GovernancePolicyWrite) =>
+    request<T.GovernancePolicy>("POST", `${V1}/governance/policies`, body),
+  listGovernancePolicyVersions: (definitionId: T.UUID) =>
+    request<T.GovernancePolicyVersion[]>("GET", `${V1}/governance/policies/${encodeURIComponent(definitionId)}/versions`)
+      .then((items) => [...items].sort((left, right) => left.version - right.version)),
+  createGovernancePolicyVersion: (definitionId: T.UUID, body: T.GovernancePolicyVersionWrite) =>
+    request<T.GovernancePolicyVersion>("POST", `${V1}/governance/policies/${encodeURIComponent(definitionId)}/versions`, body),
+  validateGovernancePolicyVersion: (versionId: T.UUID) =>
+    request<T.GovernancePolicyVersion>("POST", `${V1}/governance/versions/${encodeURIComponent(versionId)}/validate`),
+  publishGovernancePolicyVersion: (versionId: T.UUID) =>
+    request<T.GovernancePolicyVersion>("POST", `${V1}/governance/versions/${encodeURIComponent(versionId)}/publish`, {}),
+  retireGovernancePolicyVersion: (versionId: T.UUID) =>
+    request<T.GovernancePolicyVersion>("POST", `${V1}/governance/versions/${encodeURIComponent(versionId)}/retire`),
+  listGovernanceAssignments: () =>
+    request<T.GovernanceAssignment[]>("GET", `${V1}/governance/assignments`),
+  createGovernanceAssignment: (body: T.GovernanceAssignmentWrite) =>
+    request<T.GovernanceAssignment>("POST", `${V1}/governance/assignments`, body),
+  listGovernanceEvaluations: (offset = 0, limit = 25) =>
+    request<T.Page<T.GovernanceEvaluation>>("GET", `${V1}/governance/evaluations${page(offset, limit)}`),
+  listComplianceFrameworkCatalog: () =>
+    request<{ items: T.ComplianceFrameworkCatalogItem[] }>("GET", `${V1}/governance/frameworks/catalog`),
+  listComplianceFrameworkSelections: () =>
+    request<T.ComplianceFrameworkSelection[]>("GET", `${V1}/governance/frameworks/selections`),
+  createComplianceFrameworkSelection: (body: T.ComplianceFrameworkSelectionWrite) =>
+    request<T.ComplianceFrameworkSelection>("POST", `${V1}/governance/frameworks/selections`, body),
+  deleteComplianceFrameworkSelection: (selectionId: T.UUID) =>
+    request<void>("DELETE", `${V1}/governance/frameworks/selections/${encodeURIComponent(selectionId)}`),
+  getComplianceFrameworkCoverage: (selectionId: T.UUID) =>
+    request<T.ComplianceFrameworkCoverage>("GET", `${V1}/governance/frameworks/selections/${encodeURIComponent(selectionId)}/coverage`),
+  listGovernanceRiskProfiles: (offset = 0, limit = 25) =>
+    request<T.Page<T.GovernanceRiskProfile>>("GET", `${V1}/governance/risk-profiles${page(offset, limit)}`),
+  createGovernanceRiskProfile: (body: T.GovernanceRiskProfileWrite) =>
+    request<T.GovernanceRiskProfile>("POST", `${V1}/governance/risk-profiles`, body),
+  listGovernanceRiskAssessments: (projectId?: T.UUID, offset = 0, limit = 25) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (projectId) query.set("project_id", projectId);
+    return request<T.Page<T.GovernanceRiskAssessment>>("GET", `${V1}/governance/risk-assessments?${query.toString()}`);
+  },
+  createGovernanceRiskAssessment: (body: T.GovernanceRiskAssessmentWrite) =>
+    request<T.GovernanceRiskAssessment>("POST", `${V1}/governance/risk-assessments`, body),
+  listGovernanceChanges: (offset = 0, limit = 25, projectId?: T.UUID, environment?: string) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (projectId) query.set("project_id", projectId);
+    if (environment) query.set("environment", environment);
+    return request<T.Page<T.GovernanceChange>>("GET", `${V1}/governance/changes?${query.toString()}`);
+  },
+  createGovernanceChange: (body: T.GovernanceChangeWrite) =>
+    request<T.GovernanceChange>("POST", `${V1}/governance/changes`, body),
+  transitionGovernanceChange: (changeId: T.UUID, body: T.GovernanceChangeTransitionWrite) =>
+    request<T.GovernanceChange>("POST", `${V1}/governance/changes/${encodeURIComponent(changeId)}/transition`, body),
+  listGovernanceExceptions: (offset = 0, limit = 25, projectId?: T.UUID, environment?: string) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (projectId) query.set("project_id", projectId);
+    if (environment) query.set("environment", environment);
+    return request<T.Page<T.GovernanceException>>("GET", `${V1}/governance/exceptions?${query.toString()}`);
+  },
+  createGovernanceException: (body: T.GovernanceExceptionWrite) =>
+    request<T.GovernanceException>("POST", `${V1}/governance/exceptions`, body),
+  decideGovernanceException: (exceptionId: T.UUID, body: T.GovernanceExceptionDecisionWrite) =>
+    request<T.GovernanceException>("POST", `${V1}/governance/exceptions/${encodeURIComponent(exceptionId)}/decision`, body),
+  listGovernanceChangeApprovals: (changeId: T.UUID) =>
+    request<T.GovernanceApproval[]>("GET", `${V1}/governance/changes/${encodeURIComponent(changeId)}/approvals`),
+  decideGovernanceChange: (changeId: T.UUID, body: T.GovernanceApprovalWrite) =>
+    request<T.GovernanceApproval>("POST", `${V1}/governance/changes/${encodeURIComponent(changeId)}/approvals`, body),
+  listGovernanceLedger: (offset = 0, limit = 25) =>
+    request<T.GovernanceLedgerEvent[]>("GET", `${V1}/governance/ledger${page(offset, limit)}`),
+  verifyGovernanceLedger: () =>
+    request<{ valid: boolean }>("GET", `${V1}/governance/ledger/verify`),
+  listReleaseReadiness: (projectId: T.UUID, offset = 0, limit = 25, environment?: string) => {
+    const query = new URLSearchParams({ project_id: projectId, offset: String(offset), limit: String(limit) });
+    if (environment) query.set("environment", environment);
+    return request<T.Page<T.ReleaseReadinessSnapshot>>("GET", `${V1}/governance/release-readiness?${query.toString()}`);
+  },
+  listOperationalEvidence: (projectId: T.UUID, environment: string, offset = 0, limit = 25) =>
+    request<T.Page<T.OperationalEvidence>>("GET", `${V1}/governance/operational-evidence?project_id=${encodeURIComponent(projectId)}&environment=${encodeURIComponent(environment)}&offset=${offset}&limit=${limit}`),
+  createOperationalEvidence: (body: T.OperationalEvidenceWrite) =>
+    request<T.OperationalEvidence>("POST", `${V1}/governance/operational-evidence`, body),
+  verifyOperationalEvidence: (evidenceId: T.UUID) =>
+    request<{ valid: boolean }>("GET", `${V1}/governance/operational-evidence/${encodeURIComponent(evidenceId)}/integrity`),
+  listOperationalReadiness: (projectId: T.UUID, environment: string, offset = 0, limit = 25) =>
+    request<T.Page<T.OperationalReadinessSnapshot>>("GET", `${V1}/governance/operational-readiness?project_id=${encodeURIComponent(projectId)}&environment=${encodeURIComponent(environment)}&offset=${offset}&limit=${limit}`),
+  evaluateOperationalReadiness: (body: T.OperationalReadinessWrite) =>
+    request<T.OperationalReadinessSnapshot>("POST", `${V1}/governance/operational-readiness/evaluations`, body),
+  getGovernanceTraceability: (projectId: T.UUID, environment: string, componentId?: T.UUID) => {
+    const query = new URLSearchParams({ project_id: projectId, environment });
+    if (componentId) query.set("component_id", componentId);
+    return request<T.GovernanceTraceability>("GET", `${V1}/governance/traceability?${query.toString()}`);
+  },
+  getGovernanceKpis: (projectId: T.UUID, environment?: string) => {
+    const query = new URLSearchParams({ project_id: projectId });
+    if (environment) query.set("environment", environment);
+    return request<T.GovernanceKpiDashboard>("GET", `${V1}/governance/kpis?${query.toString()}`);
+  },
 };

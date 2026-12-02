@@ -34,6 +34,7 @@ import PerformanceTesting from "./pages/DevOps/PerformanceTesting/PerformanceTes
 import DoraMetrics from "./pages/DevOps/DoraMetrics/DoraMetrics";
 import Monitoring from "./pages/DevOps/Monitoring/Monitoring";
 import DevGovOps from "./pages/DevOps/Governance/DevGovOps";
+import OrganizationsAccess from "./pages/DevOps/Administration/OrganizationsAccess";
 import { AccessDeniedPage, ProtectedRoute, SignInPage, WorkspacePage } from "./auth/AuthBoundary";
 
 
@@ -150,6 +151,7 @@ function App() {
           <Route path="integrations/cloud-providers/azure" element={<AzureCloudConnections />} />
           <Route path="integrations/azure" element={<Navigate to="/devops/integrations/cloud-providers/azure" replace />} />
           <Route path="settings" element={<ComingSoon title="Settings & Administration" />} />
+          <Route path="administration/organizations" element={<OrganizationsAccess />} />
 
         </Route>
 

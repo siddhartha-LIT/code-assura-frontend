@@ -240,7 +240,43 @@ const Projects = () => {
   ========================================================= */
 
   if (isLoading) {
-    return <div className="projects-page"><div className="projects-content">Loading projects...</div></div>;
+    return (
+      <div className="projects-page projects-loading" aria-busy="true" aria-live="polite">
+        <span className="projects-loading-sr">Loading projects</span>
+        <div className="projects-content">
+          <div className="projects-loading-grid" aria-hidden="true">
+            {["failed", "success", "configure"].map((tone, column) => (
+              <section className={`projects-loading-column projects-loading-column--${tone}`} key={tone}>
+                <div className="projects-loading-column__header">
+                  <span className="projects-loading-shimmer projects-loading-dot" />
+                  <span className="projects-loading-shimmer projects-loading-line projects-loading-line--column" />
+                  <span className="projects-loading-shimmer projects-loading-count" />
+                </div>
+                {Array.from({ length: column === 1 ? 1 : 2 }).map((_, card) => (
+                  <article className="projects-loading-card" key={card}>
+                    <div className="projects-loading-card__meta">
+                      <span className="projects-loading-shimmer projects-loading-line projects-loading-line--date" />
+                      <span className="projects-loading-shimmer projects-loading-menu" />
+                    </div>
+                    <span className="projects-loading-shimmer projects-loading-line projects-loading-line--title" />
+                    <span className="projects-loading-shimmer projects-loading-line projects-loading-line--description" />
+                    <div className="projects-loading-pipelines">
+                      <span className="projects-loading-shimmer projects-loading-icon" />
+                      <span className="projects-loading-shimmer projects-loading-line projects-loading-line--pipeline" />
+                    </div>
+                    <div className="projects-loading-actions">
+                      <span className="projects-loading-shimmer" />
+                      <span className="projects-loading-shimmer" />
+                      <span className="projects-loading-shimmer" />
+                    </div>
+                  </article>
+                ))}
+              </section>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (loadError) {

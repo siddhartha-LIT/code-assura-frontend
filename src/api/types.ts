@@ -1,6 +1,71 @@
 export type UUID = string;
 export type ISODate = string;
 
+export interface AccessRole {
+  id: UUID; key: string; description: string; permissions: string[]; status: string;
+}
+export interface AccessTeam { id: UUID; name: string; status: string }
+export interface AccessGrant {
+  id: UUID; role_id: UUID; user_id: UUID | null; team_id: UUID | null;
+  project_id: UUID | null; component_id: UUID | null; environment: string | null;
+  expires_at: ISODate | null; revoked_at: ISODate | null;
+}
+export interface AccessGrantWrite {
+  role_id: UUID; user_id?: UUID | null; team_id?: UUID | null;
+  project_id?: UUID | null; component_id?: UUID | null;
+  environment?: string | null; expires_at?: ISODate | null;
+}
+
+export interface IdentityOverview {
+  id: UUID; slug: string; display_name: string; status: string;
+  active_members: number; pending_invitations: number;
+}
+export interface IdentityMember {
+  id: UUID; user_id: UUID; email: string | null; display_name: string | null;
+  role: string; status: string; last_login_at: ISODate | null;
+}
+export interface IdentityWorkspace {
+  id: UUID; display_name: string; slug: string; role: string;
+}
+export interface IdentityWorkspaceList {
+  items: IdentityWorkspace[]; pending: boolean;
+}
+export interface IdentityClaim {
+  id: UUID; issuer: string; subject: string; email: string | null;
+  display_name: string | null; status: string; created_at: ISODate;
+}
+export interface IdentityClaimDecision {
+  status: string; invitation_id: UUID | null; delivery_token: string | null;
+  delivery: "MANUAL_REQUIRED" | null;
+}
+export interface IdentityInvitation {
+  id: UUID; organization_id: UUID; normalized_email: string;
+  bound_issuer: string; bound_subject: string; role: string; status: string;
+  created_at: ISODate; expires_at: ISODate;
+  accepted_at: ISODate | null; revoked_at: ISODate | null;
+}
+export interface IdentityAuditEvent {
+  id: UUID; action: string; resource_type: string; resource_id: string | null;
+  decision: string; occurred_at: ISODate; correlation_id: string | null;
+}
+export interface IdentityInvitationWrite {
+  email: string; issuer: string; subject: string; role: string;
+}
+export interface IdentityInvitationDelivery {
+  invitation: IdentityInvitation; delivery_token: string; delivery: "MANUAL_REQUIRED";
+}
+export interface PlatformOrganization {
+  id: UUID; slug: string; display_name: string; status: string; created_at: ISODate;
+}
+export interface PlatformOrganizationWrite {
+  slug: string; display_name: string; owner_email: string;
+  owner_issuer: string; owner_subject: string;
+}
+export interface PlatformOrganizationCreated {
+  organization: PlatformOrganization; first_owner_invitation: IdentityInvitation;
+  delivery_token: string; delivery: "MANUAL_REQUIRED";
+}
+
 export type MonitoringAvailabilityState = "AVAILABLE" | "PARTIAL" | "UNAVAILABLE";
 export interface MonitoringAvailability {
   state: MonitoringAvailabilityState;
@@ -106,6 +171,7 @@ export interface AuthStatus {
   enabled: boolean;
   provider: string | null;
   login_path: string | null;
+  demo_auth_enabled?: boolean;
 }
 
 export interface AuthSession {
@@ -470,12 +536,22 @@ export interface Project {
 }
 
 export interface PipelineCreate { name: string; description?: string; }
+export interface PipelineRetentionPolicy {
+  enabled: boolean;
+  keep_days: number;
+  keep_last_runs: number;
+  log_retention_days: number;
+  artifact_retention_days: number;
+  preserve_release_evidence: true;
+}
+export type PipelineRetentionPolicyUpdate = Omit<PipelineRetentionPolicy, "preserve_release_evidence">;
 export interface PipelineSummary {
   id: UUID;
   project_id: UUID;
   name: string;
   description: string;
   current_config_version_id: UUID | null;
+  retention_policy: PipelineRetentionPolicy;
   created_at: ISODate;
 }
 export type Pipeline = PipelineSummary;
@@ -859,7 +935,226 @@ export interface PerformanceConfiguration {
 }
 export interface PerformanceExecution {
   id: UUID; project_id: UUID; configuration_id: UUID; status: string;
+  release_bundle_id: UUID | null; component_id: UUID | null; environment: string | null; artifact_digest: string | null;
   metrics: Record<string, number>; threshold_results: Array<{ metric: string; actual: number; threshold: number; passed: boolean }>;
   stdout: string; stderr: string; failure_reason: string | null; promotion_blocked: boolean;
   created_at: ISODate; started_at: ISODate | null; finished_at: ISODate | null;
+}
+
+export interface PerformanceExecutionWrite {
+  release_bundle_id: UUID; component_id: UUID; environment: string; artifact_digest: string;
+}
+
+export type GovernanceDecision = "PASS" | "FAIL" | "EXCEPTION_REQUIRED" | "UNAVAILABLE";
+export type GovernanceLifecycle = "DRAFT" | "VALIDATED" | "PUBLISHED" | "RETIRED";
+export type GovernanceRuleOperator = "EXISTS" | "EQUALS" | "NOT_EQUALS" | "IN" | "GTE" | "LTE";
+export interface GovernanceRuleWrite {
+  evidence_key: string;
+  operator: GovernanceRuleOperator;
+  expected: string | number | boolean | null | Array<string | number | boolean>;
+  failure_result: "FAIL" | "EXCEPTION_REQUIRED";
+  missing_result: GovernanceDecision;
+  reason_code: string;
+  waivable: boolean;
+  readiness_control?: string | null;
+  readiness_mandatory?: boolean | null;
+}
+export interface GovernancePolicyWrite { key: string; name: string; description: string; domain: string; }
+export interface GovernancePolicyVersionWrite { rules: GovernanceRuleWrite[]; }
+export interface GovernanceControlCatalog {
+  version: string;
+  policy_templates: Array<{
+    key: string; name: string; description: string; domain: string;
+    rules: GovernanceRuleWrite[];
+  }>;
+  quality_gates: Array<{
+    key: string; name: string; recommended_rule: string; action: string;
+    evidence_source: string; readiness_control: string;
+    missing_evidence_result: "UNAVAILABLE"; enforcement_mode: "SHADOW";
+  }>;
+}
+export interface GovernanceTraceability {
+  project_id: UUID; environment: string; component_id: UUID | null;
+  availability: "AVAILABLE" | "STALE" | "NOT_AVAILABLE";
+  evidence_id: UUID | null; observed_at: ISODate | null;
+  nodes: Array<{ key: string; label: string; status: "AVAILABLE" | "NOT_AVAILABLE"; references: string[] }>;
+  feedback_links: Array<{
+    key: string; label: string; status: "LINKED" | "NOT_AVAILABLE";
+    source_references: string[]; action_references: string[];
+  }>;
+}
+export interface GovernanceKpiDashboard {
+  project_id: UUID; environment: string | null; generated_at: ISODate;
+  metrics: Array<{
+    key: string; label: string; value: unknown; unit: string | null;
+    availability: "AVAILABLE" | "NOT_AVAILABLE"; source: string;
+  }>;
+}
+export interface GovernanceAssignmentWrite {
+  definition_id: UUID;
+  version_id: UUID;
+  scope: "ORGANIZATION" | "PROJECT" | "ENVIRONMENT" | "COMPONENT";
+  project_id?: UUID | null;
+  environment?: string | null;
+  component_id?: UUID | null;
+  mandatory: boolean;
+}
+
+export interface GovernancePolicy {
+  id: UUID; organization_id: UUID; key: string; name: string; description: string;
+  domain: string; created_by_user_id: UUID; created_at: ISODate;
+}
+export interface GovernancePolicyVersion {
+  id: UUID; organization_id: UUID; definition_id: UUID; version: number;
+  lifecycle: GovernanceLifecycle; rules: GovernanceRuleWrite[]; content_hash: string;
+  effective_from: ISODate | null; effective_until: ISODate | null; created_by_user_id: UUID;
+  created_at: ISODate; published_at: ISODate | null; retired_at: ISODate | null;
+}
+export interface GovernanceAssignment {
+  id: UUID; organization_id: UUID; definition_id: UUID; version_id: UUID;
+  scope: "ORGANIZATION" | "PROJECT" | "ENVIRONMENT" | "COMPONENT";
+  project_id: UUID | null; environment: string | null; component_id: UUID | null;
+  mandatory: boolean; enforcement_mode: "SHADOW" | "ENFORCING";
+  created_by_user_id: UUID; created_at: ISODate; activated_by_user_id: UUID | null;
+  activated_at: ISODate | null;
+}
+export interface GovernanceEvaluation {
+  id: UUID; organization_id: UUID; subject_type: string; subject_id: string;
+  project_id: UUID | null; environment: string | null; component_id: UUID | null;
+  decision: GovernanceDecision; enforced_decision: GovernanceDecision | null;
+  resolved_policy_hash: string; resolved_policies: Array<Record<string, unknown>>;
+  reason_codes: string[]; evidence_references: string[]; evaluated_by_user_id: UUID;
+  evaluated_at: ISODate;
+}
+export type ComplianceFrameworkKey = "HIPAA" | "SOC2" | "ISO27001" | "GDPR" | "PCIDSS" | "NISTCSF" | "DORA";
+export interface ComplianceFrameworkCatalogItem {
+  key: ComplianceFrameworkKey; name: string; version: string; catalog_version: string;
+  authority: string; reference_url: string; policy_keys: string[]; references: string[]; disclaimer: string;
+}
+export interface ComplianceFrameworkSelectionWrite {
+  framework_key: ComplianceFrameworkKey;
+  scope: "ORGANIZATION" | "PROJECT" | "ENVIRONMENT" | "COMPONENT";
+  project_id?: UUID | null; environment?: string | null; component_id?: UUID | null;
+  policy_keys: string[];
+}
+export interface ComplianceFrameworkSelection extends ComplianceFrameworkSelectionWrite {
+  id: UUID; organization_id: UUID; catalog_version: string; enforcement_mode: "SHADOW";
+  created_by_user_id: UUID; created_at: ISODate;
+}
+export interface ComplianceFrameworkCoverage {
+  selection: ComplianceFrameworkSelection; framework: ComplianceFrameworkCatalogItem;
+  coverage_percent: number; covered_controls: number; total_controls: number; disclaimer: string;
+  controls: Array<{ policy_key: string; references: string[]; definition_id: UUID | null;
+    published_version_id: UUID | null; assignment_ids: UUID[]; status: "COVERED" | "PARTIAL" | "MISSING";
+    evidence_status: "AVAILABLE" | "UNAVAILABLE"; evidence_references: string[] }>;
+}
+export interface GovernanceRiskProfile {
+  id: UUID; organization_id: UUID; key: string; version: number;
+  configuration: Record<string, unknown>; content_hash: string;
+  created_by_user_id: UUID; created_at: ISODate;
+}
+export interface GovernanceRiskProfileWrite {
+  key: string;
+  thresholds: Record<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL", number>;
+  weights: Record<string, number>;
+  required_evidence: string[];
+}
+export interface GovernanceRiskAssessment {
+  id: UUID; organization_id: UUID; project_id: UUID; subject_type: string;
+  subject_id: string; profile_id: UUID; profile_version: number; profile_hash: string;
+  level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNAVAILABLE";
+  score: number | null; reason_codes: string[]; evidence_references: string[];
+  evidence_snapshot_hash: string; evaluated_by_user_id: UUID; evaluated_at: ISODate;
+}
+export interface GovernanceRiskAssessmentWrite {
+  project_id: UUID; subject_type: "release" | "change" | "deployment"; subject_id: string;
+  profile_id: UUID; environment: string; change_impact: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  security_findings?: Record<string, number> | null; tests_passed?: boolean | null;
+  rollback_ready?: boolean | null; evidence_references: string[];
+}
+export interface GovernanceChange {
+  id: UUID; organization_id: UUID; project_id: UUID; change_key: string; change_type: string;
+  requester_user_id: UUID; reason: string; component_ids: UUID[]; environments: string[];
+  release_bundle_id: UUID | null; deployment_id: UUID | null; risk_assessment_id: UUID | null;
+  deployment_window_start: ISODate | null; deployment_window_end: ISODate | null;
+  rollback_plan: string; status: string; require_separation: boolean; required_quorum: number;
+  eligible_approver_roles: string[]; allow_delegation: boolean; approval_expires_at: ISODate | null;
+  created_at: ISODate; updated_at: ISODate;
+}
+export interface GovernanceChangeWrite {
+  project_id: UUID; change_type: string; reason: string; component_ids: UUID[];
+  environments: string[]; release_bundle_id?: UUID | null; deployment_id?: UUID | null;
+  deployment_window_start?: ISODate | null; deployment_window_end?: ISODate | null;
+  rollback_plan: string; require_separation: boolean; required_quorum: number;
+  eligible_approver_roles: string[]; allow_delegation: boolean; approval_expires_at?: ISODate | null;
+}
+export interface GovernanceChangeTransitionWrite {
+  status: string; risk_assessment_id?: UUID | null;
+}
+export interface GovernanceException {
+  id: UUID; organization_id: UUID; project_id: UUID; change_id: UUID;
+  policy_definition_id: UUID; policy_version_id: UUID; policy_content_hash: string;
+  rule_reason_code: string; release_bundle_id: UUID | null; scope: Record<string, unknown>;
+  justification: string; compensating_controls: string[]; requested_by_user_id: UUID;
+  decided_by_user_id: UUID | null; status: string; expires_at: ISODate; created_at: ISODate;
+  decided_at: ISODate | null; revoked_at: ISODate | null; decision_reason: string | null;
+}
+export interface GovernanceExceptionWrite {
+  change_id: UUID; policy_version_id: UUID; rule_reason_code: string;
+  scope: Record<string, string>; justification: string; compensating_controls: string[];
+  expires_at: ISODate;
+}
+export interface GovernanceExceptionDecisionWrite {
+  decision: "APPROVE" | "REJECT" | "REVOKE"; reason: string;
+}
+export interface GovernanceApproval {
+  id: UUID; organization_id: UUID; project_id: UUID; change_id: UUID; subject_hash: string;
+  decision: string; actor_user_id: UUID; delegated_by_user_id: UUID | null; reason: string;
+  created_at: ISODate;
+}
+export interface GovernanceApprovalWrite {
+  decision: "APPROVE" | "REJECT"; reason: string; delegated_by_user_id?: UUID | null;
+}
+export interface GovernanceLedgerEvent {
+  id: UUID; organization_id: UUID; sequence: number; actor_user_id: UUID;
+  subject_type: string; subject_id: string; event_type: string; decision: string | null;
+  policy_version_id: UUID | null; policy_hash: string | null; risk_level: string | null;
+  evidence_references: string[]; previous_hash: string | null; event_hash: string;
+  created_at: ISODate;
+}
+export interface GovernanceControlResult {
+  key: string; mandatory: boolean; decision: GovernanceDecision; reason_code: string;
+  evidence_references: string[];
+}
+export interface ReleaseReadinessSnapshot {
+  id: UUID; organization_id: UUID; project_id: UUID; release_bundle_id: UUID;
+  target_environment: string; component_id: UUID | null; version: number;
+  decision: GovernanceDecision; control_results: GovernanceControlResult[];
+  evidence_references: string[]; policy_hashes: string[]; blockers: string[];
+  reason_codes: string[]; shadow: boolean; evaluated_by_user_id: UUID; evaluated_at: ISODate;
+}
+export type OperationalEvidenceKind = "TRACEABILITY" | "SRE" | "INCIDENT" | "DR" | "FINOPS";
+export interface OperationalEvidence {
+  id: UUID; organization_id: UUID; project_id: UUID; environment: string;
+  component_id: UUID | null; release_bundle_id: UUID | null; kind: OperationalEvidenceKind;
+  provider: string; external_reference: string; payload: Record<string, unknown>;
+  evidence_hash: string; observed_at: ISODate; expires_at: ISODate | null;
+  created_by_user_id: UUID; created_at: ISODate;
+}
+export interface OperationalEvidenceWrite {
+  project_id: UUID; environment: string; component_id?: UUID | null;
+  release_bundle_id?: UUID | null; kind: OperationalEvidenceKind; provider: string;
+  external_reference: string; payload: Record<string, unknown>; observed_at: ISODate;
+  expires_at?: ISODate | null;
+}
+export interface OperationalReadinessSnapshot {
+  id: UUID; organization_id: UUID; project_id: UUID; environment: string;
+  component_id: UUID | null; release_bundle_id: UUID | null; version: number;
+  decision: GovernanceDecision; control_results: GovernanceControlResult[];
+  evidence_references: string[]; policy_hashes: string[]; blockers: string[];
+  reason_codes: string[]; shadow: boolean; evaluated_by_user_id: UUID; evaluated_at: ISODate;
+}
+export interface OperationalReadinessWrite {
+  project_id: UUID; environment: string; component_id?: UUID | null;
+  release_bundle_id?: UUID | null;
 }

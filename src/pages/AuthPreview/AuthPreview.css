@@ -45,6 +45,7 @@
 .auth-sso-button:not(:disabled){background:linear-gradient(135deg,#2563eb,#1d4ed8);cursor:pointer;box-shadow:0 10px 24px rgba(37,99,235,.22)}
 .provider-mark{width:28px;height:28px;border-radius:7px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:8px}
 .auth-sso-button svg{width:16px}
+.auth-sso-button:focus-visible,.auth-state-card button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
 .auth-setup-notice,.auth-security-note{margin-top:13px;padding:12px;border-radius:10px;display:flex;align-items:flex-start;gap:9px}
 .auth-setup-notice{border:1px solid #f5d58b;background:#fffbeb;color:#a16207}
 .auth-security-note{border:1px solid #d9e7f7;background:#f3f8ff;color:#47709f}
@@ -173,3 +174,6 @@
 .auth-state-card>button{font-size:13px}
 .auth-state-card>small{font-size:11px}
 
+
+.auth-invite-form{display:grid;gap:8px;margin:16px 0;padding:14px;border:1px solid #d7e3f3;border-radius:10px;background:rgba(245,249,255,.78)}.auth-invite-form label{font-size:12px;font-weight:700;color:#244268}.auth-invite-form input{min-height:39px;padding:9px 11px;border:1px solid #cad9ed;border-radius:7px;background:#fff;color:#122d50}.auth-invite-form button{min-height:38px;border:1px solid #2864e8;border-radius:7px;background:#fff;color:#2459d8;font-weight:700;cursor:pointer}.auth-invite-form button:disabled{opacity:.5;cursor:not-allowed}.auth-invite-form p{margin:0;color:#b42318;font-size:12px}:root[data-theme="dark"] .auth-invite-form{background:#1a2a41;border-color:#38506d}:root[data-theme="dark"] .auth-invite-form label{color:#d5e6ff}
+.auth-demo-login-form{display:grid;gap:8px;margin-top:15px}.auth-demo-login-form label{font-size:12px;font-weight:700;color:#244268}.auth-demo-login-form input{min-height:39px;padding:9px 11px;border:1px solid #cad9ed;border-radius:7px;background:#fff;color:#122d50;font:inherit}.auth-demo-login-form button{min-height:40px;margin-top:3px;border:1px solid #2864e8;border-radius:8px;background:#fff;color:#2459d8;font:700 13px inherit;cursor:pointer}.auth-demo-login-form button:disabled{opacity:.5;cursor:not-allowed}.auth-demo-login-form p{margin:0;color:#b42318;font-size:12px}.auth-alternative{display:flex;align-items:center;gap:10px;margin:2px 0 4px;color:#718096;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.auth-alternative::before,.auth-alternative::after{content:"";height:1px;flex:1;background:#dbe5f1}:root[data-theme="dark"] .auth-demo-login-form label{color:#d5e6ff}:root[data-theme="dark"] .auth-demo-login-form input{background:#15243a;border-color:#38506d;color:#f8fbff}

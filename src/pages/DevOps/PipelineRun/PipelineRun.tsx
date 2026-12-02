@@ -102,7 +102,7 @@ const isDeliveryLabel = (value: string) =>
 const getStatus = (status: ExecutionStatus): PipelineStage["status"] => {
   if (status === "PASSED") return "Passed";
   if (status === "RUNNING") return "Running";
-  if (status === "SKIPPED") return "Skipped";
+  if (status === "SKIPPED" || status === "CANCELLED") return "Skipped";
   if (status === "PENDING" || status === "QUEUED" || status === "WAITING_APPROVAL") return "Pending";
   return "Failed";
 };
@@ -558,10 +558,7 @@ const PipelineRun = () => {
     loadCompleteLogs,
   } = useOutletContext<PipelineRunOutletContext>();
   const currentRunId = run?.id;
-  const runIsActive = Boolean(run && (
-    !TERMINAL_STATUSES.includes(run.status) ||
-    run.stages.some((stage) => stage.status === "RUNNING")
-  ));
+  const runIsActive = Boolean(run && !TERMINAL_STATUSES.includes(run.status));
   const stages = useMemo(
     () => run?.stages.map((stage) => mapStage(stage, currentTime)) ?? [],
     [currentTime, run],

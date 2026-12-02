@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   Settings,
+  Trash2,
 } from "lucide-react";
 
 import { useEffect, useState } from "react";
@@ -21,6 +22,7 @@ import {
 import { api } from "../../../api/client";
 import type { CIRunMode, Component, PipelineRunEligibility, PipelineSummary, Project, Repository, RunSummary, PipelineTrigger } from "../../../api/types";
 import checkCircleIcon from "../../../assets/logo/checkcircle.svg";
+import { useAuth } from "../../../auth/AuthContext";
 
 import "./ProjectDetails.css";
 
@@ -48,6 +50,7 @@ const unavailableEligibility = (mode: CIRunMode): PipelineRunEligibility => ({
 
 const ProjectDetails = () => {
   const navigate = useNavigate();
+  const { can } = useAuth();
   const { projectId } = useParams();
   const [project, setProject] = useState<Project | null>(null);
   const [pipelineData, setPipelineData] = useState<Record<string, PipelineData>>({});
@@ -57,6 +60,8 @@ const ProjectDetails = () => {
   const [runError, setRunError] = useState("");
   const [runnerStatus, setRunnerStatus] = useState("Checking secure runner readiness...");
   const [runModes, setRunModes] = useState<Record<string, CIRunMode>>({});
+  const [deletingPipelineId, setDeletingPipelineId] = useState("");
+  const canDeletePipeline = can("pipeline:write");
 
   useEffect(() => {
     if (!projectId) return;
@@ -136,6 +141,31 @@ const ProjectDetails = () => {
     );
   };
 
+  const handleDeletePipeline = async (pipeline: PipelineSummary) => {
+    const confirmed = window.confirm(
+      `Delete ${pipeline.name}? It will be removed from active pipelines while historical records are preserved.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingPipelineId(pipeline.id);
+    setRunError("");
+    try {
+      await api.deletePipeline(pipeline.id);
+      setProject((current) => current
+        ? { ...current, pipelines: current.pipelines.filter((item) => item.id !== pipeline.id) }
+        : current);
+      setPipelineData((current) => {
+        const next = { ...current };
+        delete next[pipeline.id];
+        return next;
+      });
+    } catch (error: unknown) {
+      setRunError(error instanceof Error ? error.message : "Unable to delete pipeline.");
+    } finally {
+      setDeletingPipelineId("");
+    }
+  };
+
   /* =====================================================
      PIPELINE RUN
   ====================================================== */
@@ -175,7 +205,44 @@ const ProjectDetails = () => {
   }
 
   if (isLoading) {
-    return <div className="project-details-page"><p>Loading project...</p></div>;
+    return (
+      <div className="project-details-page project-details-loading" aria-busy="true" aria-live="polite">
+        <span className="project-loading-sr">Loading project details</span>
+
+        <div className="project-loading-summary">
+          <span className="project-loading-shimmer project-loading-line project-loading-line--summary" />
+          <span className="project-loading-shimmer project-loading-pill" />
+        </div>
+
+        <section className="project-loading-card" aria-hidden="true">
+          <div className="project-loading-card__copy">
+            <span className="project-loading-shimmer project-loading-line project-loading-line--meta" />
+            <span className="project-loading-shimmer project-loading-line project-loading-line--title" />
+            <span className="project-loading-shimmer project-loading-line project-loading-line--description" />
+          </div>
+          <span className="project-loading-shimmer project-loading-action" />
+        </section>
+
+        <section className="project-loading-table" aria-hidden="true">
+          <div className="project-loading-table__heading">
+            <span className="project-loading-shimmer project-loading-icon" />
+            <span className="project-loading-shimmer project-loading-line project-loading-line--heading" />
+          </div>
+          <div className="project-loading-table__header">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <span key={index} className="project-loading-shimmer project-loading-line project-loading-line--column" />
+            ))}
+          </div>
+          {Array.from({ length: 4 }).map((_, row) => (
+            <div key={row} className="project-loading-table__row">
+              {Array.from({ length: 5 }).map((__, column) => (
+                <span key={column} className="project-loading-shimmer project-loading-line project-loading-line--cell" />
+              ))}
+            </div>
+          ))}
+        </section>
+      </div>
+    );
   }
 
   if (errorMessage || !project) {
@@ -526,6 +593,22 @@ const ProjectDetails = () => {
                       >
                         <Play size={16} />
                       </button>
+
+                      {canDeletePipeline && (
+                        <button
+                          type="button"
+                          className="pipeline-action-button danger"
+                          aria-label={`Delete ${pipeline.name}`}
+                          title="Delete pipeline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void handleDeletePipeline(pipeline);
+                          }}
+                          disabled={deletingPipelineId === pipeline.id || latestRun?.status === "RUNNING" || latestRun?.status === "QUEUED"}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
 
                     </div>
                   </td>
