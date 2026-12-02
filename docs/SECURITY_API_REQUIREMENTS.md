@@ -2,17 +2,17 @@
 
 Reviewed against frontend source on 2026-12-02. The security command center uses `authorizedSecurityProvider` in `../src/pages/DevOps/Security/securityProvider.ts`. It loads a backend snapshot; the frontend no longer uses a synthetic security provider. This is a frontend code observation, not a live backend verification.
 
-## Integrated frontend routes
+## Security client methods
 
-| Route | Use |
+| Route | Current frontend use |
 | --- | --- |
-| `GET /api/v1/security/snapshot` | Summary, findings, scanner runs, gates, evidence, compliance coverage, and audit events; optional `project_id` |
-| `GET /api/v1/security/findings` | Paginated findings with project, severity, scanner, and search filters |
-| `GET /api/v1/security/scans` | Paginated scanner runs |
-| `GET /api/v1/security/gates` | Paginated gate results |
-| `GET /api/v1/security/evidence` | Paginated evidence metadata |
-| `GET /api/v1/security/audit-events` | Paginated security audit events |
-| `POST /api/v1/security/findings/{finding_id}/workflow` | Assign, acknowledge, resolve, reopen, or request an exception |
+| `GET /api/v1/security/snapshot` | Used by the active provider for summary, findings, scanner runs, gates, evidence, compliance coverage, and audit events; optional `project_id`. |
+| `GET /api/v1/security/findings` | Used by the findings view for pagination and project, severity, scanner, and search filters. |
+| `GET /api/v1/security/scans` | Typed client method; the current security screen reads scans from the snapshot instead. |
+| `GET /api/v1/security/gates` | Typed client method; the current security screen reads gates from the snapshot instead. |
+| `GET /api/v1/security/evidence` | Typed client method; the current security screen reads evidence from the snapshot instead. |
+| `GET /api/v1/security/audit-events` | Typed client method; the current security screen reads audit events from the snapshot instead. |
+| `POST /api/v1/security/findings/{finding_id}/workflow` | Used by the findings workflow for assign, acknowledge, resolve, reopen, and exception actions. |
 
 The browser sends credentials with requests. The common client handles `401` and `403` and sends the CSRF header for mutations when the cookie is present. Server permission checks remain authoritative.
 

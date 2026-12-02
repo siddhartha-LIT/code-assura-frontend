@@ -12,9 +12,9 @@ The sidebar uses project and pipeline context when available. Items without a co
 
 | Area | Frontend route or component | Current behavior |
 | --- | --- | --- |
-| Dashboard | `/devops/dashboard` | Delivery overview from the available data sources. |
+| Dashboard | `/devops/dashboard` | Builds a delivery overview from project and run APIs. It caps the fetched projects, pipelines, and runs and marks incomplete data. |
 | Projects and pipelines | `/devops/projects`, project and pipeline routes | Project creation/detail, pipeline configuration, run history, and run details use the typed API client. |
-| CI execution | Project detail and run routes | Run eligibility, local run creation, status polling, logs, artifacts, and execution controls are represented. Backend readiness determines whether execution can proceed. |
+| CI execution | Project detail and run routes | `validation_only`, `full_ci`, and `full_cicd` eligibility, local run creation, status polling, logs, artifacts, and execution controls are represented. Backend readiness determines whether execution can proceed. |
 | CD configuration | Pipeline CD routes and `ProjectCDWizard` | Azure destination discovery, project CD configuration, environment, target, strategy, and release choices are represented. |
 | Deployments and approvals | `/devops/deployments`, pipeline deployment/promotion routes | Project plans, capability checks, create/execute/cancel, evidence, approvals, and guarded rollback actions are wired to backend APIs. Live Azure execution is backend controlled. |
 | Security | `/devops/security` and its findings, analytics, policies, remediation, compliance, and audit routes | Authorized security snapshot and finding workflow data; policies page describes concepts and is read-only. No synthetic security provider is active. |
@@ -27,9 +27,9 @@ The sidebar uses project and pipeline context when available. Items without a co
 
 - Browser requests use same-origin paths and include credentials. The client sends the CSRF cookie value in `X-CSRF-Token` for mutations when available.
 - A selected organization comes from the server session. The UI exposes workspace selection through `/auth/workspaces`; server authorization decides accessible data.
-- The UI shows loading and error states for API-backed areas. Security data is taken from authorized backend responses; missing data is reported as unavailable.
+- The reviewed auth, security, dashboard, and deployment views show loading or error states for their API calls. Security data is taken from authorized backend responses; missing data is reported as unavailable.
 - Deployment controls depend on backend capability and evidence. The frontend must not present a simulated result as a verified Azure revision.
-- Invitation delivery tokens are displayed once for manual secure delivery. Secrets and provider credentials must remain protected by backend contracts.
+- Invitation delivery tokens are shown in create or resend responses for manual secure delivery. The frontend does not persist them locally; the backend must protect credentials and token storage.
 
 ## Current boundaries and future work
 
@@ -38,4 +38,4 @@ The sidebar uses project and pipeline context when available. Items without a co
 - A typed API client method does not establish end-to-end backend availability. Verify deployed routes and permissions separately.
 - The repository has Docker and Nginx deployment files, but no Azure resource name, URL, or running revision record. See [README](README.md) for the container contract.
 
-The earlier proposal and its outdated gap matrix remain available in Git history. Use [API integration audit](API_INTEGRATION_AUDIT.md) for current client coverage and [security API requirements](SECURITY_API_REQUIREMENTS.md) for the security contract.
+Use [API integration audit](API_INTEGRATION_AUDIT.md) for current client coverage and [security API requirements](SECURITY_API_REQUIREMENTS.md) for the security contract.
