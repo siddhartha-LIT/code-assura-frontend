@@ -9,6 +9,18 @@
 > Azure deployment, but this repository does not identify or verify the running
 > Azure revision. See [README](README.md) for current source-backed behavior.
 
+## 2026-12-02 frontend source review
+
+- `sid-dev-fe` includes server-backed authentication, workspace selection,
+  organization and platform administration, custom roles/teams/scoped grants,
+  the authorized security provider, and the existing CI/CD and governance routes.
+- The frontend container build and Nginx proxy are defined in `../Dockerfile`
+  and `../deploy/nginx.conf.template`. Azure deployment was reported by the user;
+  the repository does not record the Azure resource, URL, or running revision.
+- The six project Markdown files were reviewed and collected under `docs/`.
+  The October entries below remain historical; current backend migrations,
+  workers, pipeline runs, and Azure resources were not rechecked here.
+
 ## 2026-10-22 CI run unblock and multi-component delivery
 
 ### Implemented modules

@@ -10,6 +10,20 @@
 
 Status: historical approval draft. The matrix below records the proposed product/UI contract at the time of drafting; it does not authorize implementation or certify current route availability. Backend labels such as **existing** and **missing** describe that baseline and must be rechecked against the current backend and frontend before planning work.
 
+## Implemented since this draft
+
+The current code differs from several baseline statements below:
+
+| Draft assumption | Current frontend implementation |
+| --- | --- |
+| Organization switching requires a future contract | `WorkspacePage` lists and selects authorized organizations through `/auth/workspaces`. |
+| Custom roles and teams are out of scope | Organizations & Access includes team membership, custom roles, scoped grants, and effective access. |
+| Security has no API integration | `SecurityCommandCenter` uses the authorized security snapshot, paginated findings, and finding workflow actions. Its policy page remains a read-only presentation. |
+| Deployment runtime has no frontend contract | The client and Deployments screen handle project plans, capability checks, execution, cancellation, approval/QA evidence, and guarded rollback. Live execution still requires backend and Azure readiness. |
+| Governance and operations are planned only | Routed governance, monitoring, DORA, and performance screens and client methods now exist. Backend data and permissions determine usable scope. |
+
+The remaining sections are preserved as the original product proposal. They are not a current completion checklist; [the API audit](API_INTEGRATION_AUDIT.md) and [README](README.md) describe today's frontend integration.
+
 ## 1. Product principles and scope model
 
 - Every request and response is bound to the authenticated organization. Organization identity comes from the server session, never from a browser-supplied organization ID. A cross-tenant identifier must resolve as the backend's consistent `403`/`404` policy, without leaking existence.
