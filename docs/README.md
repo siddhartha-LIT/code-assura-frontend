@@ -49,8 +49,6 @@ The user reports that this frontend has been deployed to Azure. This repository 
 
 ## Other documentation
 
-- [API integration audit](API_INTEGRATION_AUDIT.md): current client and screen coverage.
-- [Implementation status](IMPLEMENTATION_STATUS.md): current frontend capabilities and verification limits.
 - [Product and UI status](PRODUCT_UI_STATUS.md): current routes, navigation, and feature boundaries.
 - [Security API requirements](SECURITY_API_REQUIREMENTS.md): implemented integration and remaining contract considerations.
 - [Governance browser validation](GOVERNANCE_BROWSER_VALIDATION.md): authenticated browser test setup.

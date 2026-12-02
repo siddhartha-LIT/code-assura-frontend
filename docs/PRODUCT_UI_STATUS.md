@@ -38,4 +38,4 @@ The sidebar uses project and pipeline context when available. Items without a co
 - A typed API client method does not establish end-to-end backend availability. Verify deployed routes and permissions separately.
 - The repository has Docker and Nginx deployment files, but no Azure resource name, URL, or running revision record. See [README](README.md) for the container contract.
 
-Use [API integration audit](API_INTEGRATION_AUDIT.md) for current client coverage and [security API requirements](SECURITY_API_REQUIREMENTS.md) for the security contract.
+Use [README](README.md) for setup and deployment details and [security API requirements](SECURITY_API_REQUIREMENTS.md) for the security contract. The typed client implementation is in `../src/api/client.ts`.
