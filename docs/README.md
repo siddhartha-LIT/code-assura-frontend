@@ -49,8 +49,8 @@ The user reports that this frontend has been deployed to Azure. This repository 
 
 ## Other documentation
 
-- [API integration audit](API_INTEGRATION_AUDIT.md): historical baseline plus current status note.
-- [Implementation progress](ORVION_IMPLEMENTATION_PROGRESS.md): dated historical backend/frontend work; do not use its live status claims for today's Azure environment.
-- [Product UI specification](ORVION_PRODUCT_UI_SPEC.md): design draft; implementation status is tracked separately.
+- [API integration audit](API_INTEGRATION_AUDIT.md): current client and screen coverage.
+- [Implementation status](ORVION_IMPLEMENTATION_PROGRESS.md): current frontend capabilities and verification limits.
+- [Product and UI status](ORVION_PRODUCT_UI_SPEC.md): current routes, navigation, and feature boundaries.
 - [Security API requirements](SECURITY_API_REQUIREMENTS.md): implemented integration and remaining contract considerations.
 - [Governance browser validation](GOVERNANCE_BROWSER_VALIDATION.md): authenticated browser test setup.
