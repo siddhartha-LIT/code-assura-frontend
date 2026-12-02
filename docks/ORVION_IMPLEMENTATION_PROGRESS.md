@@ -1,5 +1,14 @@
 # Orvion implementation progress
 
+> **Historical log, reviewed 2026-12-02:** the dated entries below record what
+> was observed and implemented in October 2026. Statements about live processes,
+> migrations, Azure resources, credentials, and blockers are snapshots, not the
+> current environment status. The frontend now also includes organization access
+> administration, server-backed authentication, the authorized security API
+> provider, and a container/Nginx deployment configuration. The user reports an
+> Azure deployment, but this repository does not identify or verify the running
+> Azure revision. See [README](README.md) for current source-backed behavior.
+
 ## 2026-10-22 CI run unblock and multi-component delivery
 
 ### Implemented modules

@@ -1,10 +1,23 @@
 # Frontend API Integration Audit
 
-> **Historical audit:** the baseline and post-integration notes below span
-> earlier frontend/backend revisions. The current full-pipeline flow uses
-> `startLocalRun`, backend-owned YAML and resolved groups. Read `README.md` and
-> the backend's `docs/CURRENT_STATE_AND_TEAM_SETUP.md` before using this file
-> as implementation guidance.
+> **Historical audit, reviewed 2026-12-02:** the endpoint tables below describe
+> earlier revisions and are not a current inventory. The current client also
+> handles authenticated sessions, CSRF headers, organization access, security,
+> governance, run eligibility, and project deployments. See [README](README.md)
+> and `../src/api/client.ts` for the current frontend behavior. Backend endpoint
+> availability and Azure runtime status require separate environment checks.
+
+## Current integration snapshot (2026-12-02)
+
+| Area | Frontend integration |
+| --- | --- |
+| Authentication and identity | `/auth/status`, session, sign-in, workspace selection, invitations, claims, organization administration, roles, teams, and scoped grants are wired through `src/api/client.ts` and the auth/administration screens. |
+| Projects and CI | Projects, pipelines, components, credentials, repositories, triggers, run eligibility, local runs, status/logs, artifacts, and release records have typed client methods and corresponding screens. The backend supplies execution results. |
+| CD and deployments | Project release bundles, CD configurations, deployment plans, capability checks, create/execute/cancel, approvals, QA evidence, and rollback actions are represented in the client and deployment screens. Live execution depends on backend configuration and Azure resources. |
+| Security | The active provider calls `/api/v1/security/snapshot`; finding/scanner/gate/evidence/audit list and finding workflow methods are present. See [security requirements](SECURITY_API_REQUIREMENTS.md). |
+| Governance and operations | Policy, risk, change, compliance, audit, readiness, monitoring, DORA, and performance API methods are present. Screen behavior still depends on backend permission and data. |
+
+The historical endpoint tables below are retained to explain the earlier integration work. Their **Missing**, **Client only**, and **Yes** labels should not be used as current status.
 
 Baseline audit against the supplied **Frontend API Integration Guide**. “Client only” means `src/api/client.ts` has a typed request helper but no screen calls it yet.
 

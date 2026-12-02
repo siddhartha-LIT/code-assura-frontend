@@ -1,6 +1,14 @@
 # Orvion AI enterprise SaaS frontend product specification
 
-Status: approval draft. This document is the single product/UI contract for the current sidebar and replaces screen-level assumptions; it does not authorize implementation. Backend route names marked **existing** were verified against the current FastAPI application and frontend client. “Missing” means the frontend must show a truthful unavailable state until a tenant-authorized contract exists.
+> **Design draft, reviewed 2026-12-02:** the feature and backend gap tables below
+> reflect the design baseline, not a fresh implementation audit. Since this draft,
+> the frontend has added server-backed sign-in and workspace selection, organization
+> administration with teams/roles/grants, the authorized security API provider,
+> governance screens, and project deployment flows. Use [README](README.md) and
+> the source code for current behavior; check the backend and Azure environment
+> separately for enabled capabilities and live deployment state.
+
+Status: historical approval draft. The matrix below records the proposed product/UI contract at the time of drafting; it does not authorize implementation or certify current route availability. Backend labels such as **existing** and **missing** describe that baseline and must be rechecked against the current backend and frontend before planning work.
 
 ## 1. Product principles and scope model
 

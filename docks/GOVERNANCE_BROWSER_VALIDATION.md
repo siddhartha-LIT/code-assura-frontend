@@ -1,5 +1,8 @@
 # Governance browser validation
 
+Run these commands from the repository root. The test source remains in `e2e/`;
+this document was moved to `docks/` with the other Markdown files.
+
 This suite uses real OIDC state and real backend APIs. It never enables an auth bypass.
 
 1. Start the local backend and frontend.
